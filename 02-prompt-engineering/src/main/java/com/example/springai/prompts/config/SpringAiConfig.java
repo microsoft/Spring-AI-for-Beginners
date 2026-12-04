@@ -47,8 +47,8 @@ public class SpringAiConfig {
      * The Spring AI SDK's stream() method uses collectList() which buffers
      * the entire response, destroying real-time token delivery. This bean
      * lets the streaming service bypass that and stream tokens as they arrive.
-     * Spring AI 2.0.1's ChatClient has no Responses API surface, so the
-     * streaming path needs this client directly.
+     * Spring AI 2.1 adds {@code OpenAiResponsesChatModel}, but this module
+     * still calls the Responses API through this client directly.
      *
      * Points at Azure's OpenAI-compatible {@code /openai/v1} surface rather than the
      * deployment-scoped one, because the Responses API lives at /openai/v1/responses.

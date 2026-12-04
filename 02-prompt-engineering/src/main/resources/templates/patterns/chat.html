@@ -64,7 +64,7 @@
         </div>
     </div>
 
-    <script th:src="@{/js/pattern-demo.js(v=2)}"></script>
+    <script th:src="@{/js/pattern-demo.js(v=3)}"></script>
     <script>
         let sessionId = null;
 
@@ -139,8 +139,10 @@
                             if (line.startsWith('event:')) {
                                 eventName = line.substring(6).trim();
                             } else if (line.startsWith('data:')) {
-                                // Spring writes "data:<value>" with no leading space.
-                                dataLines.push(line.substring(5));
+                                // Spring writes "data: <value>"; drop only that one
+                                // space, as the SSE spec says, so a token's own
+                                // leading space survives.
+                                dataLines.push(line.substring(line.startsWith('data: ') ? 6 : 5));
                             }
                         }
 
