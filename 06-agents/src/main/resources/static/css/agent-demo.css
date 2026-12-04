@@ -601,3 +601,59 @@ body {
     word-wrap: break-word;
     color: #a6adc8;
 }
+
+/* --- Spring AI Agent showcase --- */
+.log-node .log-badge {
+    background: #5b21b6;
+    color: #ede9fe;
+}
+
+.log-agent .log-badge {
+    background: #0f766e;
+    color: #ccfbf1;
+}
+
+.log-tool .log-badge {
+    background: #92400e;
+    color: #fef3c7;
+}
+
+.log-paused .log-badge,
+.log-failed .log-badge {
+    background: #b91c1c;
+    color: #fee2e2;
+}
+
+.log-resumed .log-badge,
+.log-done .log-badge {
+    background: #166534;
+    color: #bbf7d0;
+}
+
+.approval-panel {
+    display: none;
+    background: #fffbeb;
+    border: 1px solid #fcd34d;
+    border-radius: 8px;
+    padding: 20px;
+    margin-top: 20px;
+}
+
+.approval-panel h2 {
+    font-size: 1.25rem;
+    color: #92400e;
+    margin-bottom: 8px;
+}
+
+#approval-question {
+    color: #1f2937;
+    margin-bottom: 16px;
+}
+
+.btn-approve {
+    background: linear-gradient(135deg, #16a34a 0%, #15803d 100%);
+}
+
+.btn-decline {
+    background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%);
+}

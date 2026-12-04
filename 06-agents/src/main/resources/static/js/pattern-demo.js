@@ -44,6 +44,18 @@ function disconnectLogStream() {
     }
 }
 
+const LOG_BADGES = {
+    REQUEST: '⬆ REQUEST',
+    RESPONSE: '⬇ RESPONSE',
+    NODE: '◆ NODE',
+    AGENT: '🤖 AGENT',
+    TOOL: '🔧 TOOL',
+    PAUSED: '⏸ PAUSED',
+    RESUMED: '▶ RESUMED',
+    DONE: '✔ DONE',
+    FAILED: '✖ FAILED'
+};
+
 function appendLogEntry(entry) {
     const logPanel = document.getElementById('advisor-logs');
     if (!logPanel) return;
@@ -52,10 +64,10 @@ function appendLogEntry(entry) {
     div.className = 'log-entry log-' + entry.direction.toLowerCase();
 
     const ts = new Date(entry.timestamp).toLocaleTimeString();
-    const badge = entry.direction === 'REQUEST' ? '⬆ REQUEST' : '⬇ RESPONSE';
+    const badge = LOG_BADGES[entry.direction] || entry.direction;
 
     div.innerHTML =
-        '<span class="log-badge">' + badge + '</span>' +
+        '<span class="log-badge">' + escapeHtml(badge) + '</span>' +
         '<span class="log-time">' + ts + '</span>' +
         '<pre class="log-message">' + escapeHtml(entry.message) + '</pre>';
 
@@ -65,16 +77,21 @@ function appendLogEntry(entry) {
 
 // --- Pattern API Call ---
 
-async function callPattern(endpoint, requestBody) {
+// Returns the response data, or null after an error. With { keepLogs: true } a follow-up
+// call (like approving a paused run) keeps the open log stream instead of starting a new one.
+async function callPattern(endpoint, requestBody, options) {
     const responseDiv = document.getElementById('response');
     const loadingDiv = document.getElementById('loading');
     const submitBtn = document.getElementById('submit-btn');
+    const keepLogs = Boolean(options && options.keepLogs && logEventSource);
 
     try {
         loadingDiv.style.display = 'block';
         responseDiv.innerHTML = '';
         submitBtn.disabled = true;
-        await connectLogStream();
+        if (!keepLogs) {
+            await connectLogStream();
+        }
 
         const response = await fetch('/api/agents/' + endpoint, {
             method: 'POST',
@@ -88,8 +105,10 @@ async function callPattern(endpoint, requestBody) {
 
         const data = await response.json();
         displayResponse(data.result || data.response || JSON.stringify(data));
+        return data;
     } catch (error) {
         displayError('Failed to get response: ' + error.message);
+        return null;
     } finally {
         loadingDiv.style.display = 'none';
         submitBtn.disabled = false;

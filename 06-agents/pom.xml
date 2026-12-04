@@ -18,5 +18,22 @@
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-thymeleaf</artifactId>
     </dependency>
+
+    <!-- Spring AI Agent (incubating): typed agents and graphs, and checkpoints
+         so a run can pause for a person and resume -->
+    <dependency>
+      <groupId>org.springframework.experimental.ai</groupId>
+      <artifactId>spring-ai-agent</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.experimental.ai</groupId>
+      <artifactId>spring-ai-agent-checkpoint</artifactId>
+    </dependency>
+    <!-- ScriptedChatModel, a scripted model for testing agents offline -->
+    <dependency>
+      <groupId>org.springframework.experimental.ai</groupId>
+      <artifactId>spring-ai-agent-test</artifactId>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
 </project>

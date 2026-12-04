@@ -16,6 +16,7 @@ This module demonstrates five fundamental **agentic workflow patterns** for buil
   - [3. Routing Workflow](#3-routing-workflow)
   - [4. Orchestrator-Workers](#4-orchestrator-workers)
   - [5. Evaluator-Optimizer](#5-evaluator-optimizer)
+- [Spring AI Agent: A Typed Agent Graph](#spring-ai-agent-a-typed-agent-graph)
 - [Best Practices](#best-practices)
 - [Next Steps](#next-steps)
 
@@ -23,7 +24,7 @@ This module demonstrates five fundamental **agentic workflow patterns** for buil
 
 ## What You'll Learn
 
-In Modules 01-04 you built single-step interactions: one prompt, one response, optionally enhanced with memory, retrieval, or tools. Real-world problems often need more than one model call. In this module you'll learn the five core **agentic workflow patterns** — chaining, parallelization, routing, orchestrator-workers, and evaluator-optimizer — that combine multiple LLM calls into reliable, multi-step systems. Each pattern ships as an interactive demo you can run and explore in the browser.
+In Modules 01-04 you built single-step interactions: one prompt, one response, optionally enhanced with memory, retrieval, or tools. Real-world problems often need more than one model call. In this module you'll learn the five core **agentic workflow patterns** — chaining, parallelization, routing, orchestrator-workers, and evaluator-optimizer — that combine multiple LLM calls into reliable, multi-step systems. Each pattern ships as an interactive demo you can run and explore in the browser. Finally, you'll see where these ideas are heading with **Spring AI Agent**, a new incubating Spring project: a sixth demo builds a typed graph of agents that races three searches in parallel and pauses for your approval.
 
 ## Prerequisites
 
@@ -82,9 +83,11 @@ That orchestration layer is what this module focuses on. The five patterns below
 | 4 | **Orchestrator-Workers** | Central LLM decomposes tasks, delegates to workers | Adaptive problem-solving |
 | 5 | **Evaluator-Optimizer** | Iterative generate → evaluate → refine loop | Best quality via refinement |
 
+A sixth demo rebuilds these ideas with **Spring AI Agent**: see [Spring AI Agent: A Typed Agent Graph](#spring-ai-agent-a-typed-agent-graph).
+
 ## How This Uses Spring AI
 
-This module inherits `spring-ai-starter-model-openai` and `spring-ai-client-chat` from the root [pom.xml](../pom.xml) (see [Module 01](../01-introduction/README.md#how-this-uses-spring-ai)). It adds no Spring AI dependencies of its own — all five agentic patterns are orchestrated through `ChatClient`, so this module's [pom.xml](pom.xml) only declares Thymeleaf for the web UI.
+This module inherits `spring-ai-starter-model-openai` and `spring-ai-client-chat` from the root [pom.xml](../pom.xml) (see [Module 01](../01-introduction/README.md#how-this-uses-spring-ai)). The five agentic patterns need nothing more: they are all orchestrated through `ChatClient`. The [Spring AI Agent showcase](#spring-ai-agent-a-typed-agent-graph) adds `spring-ai-agent` and `spring-ai-agent-checkpoint`, plus `spring-ai-agent-test` for its tests. The project is incubating, so the Spring AI BOM doesn't manage it yet: the root POM pins its version in `spring.ai.agent.version`. This module's [pom.xml](pom.xml) declares those three and Thymeleaf for the web UI.
 
 The `application.yaml` is the same chat-model configuration as earlier modules ([application.yaml](src/main/resources/application.yaml)):
 
@@ -274,6 +277,97 @@ Implementation: [EvaluatorOptimizer.java](src/main/java/com/example/springai/age
 > - "How do I decide a max iteration count and stop conditions to avoid infinite refinement loops?"
 > - "How would I plug in a non-LLM evaluator (unit tests, schema validation) for deterministic checks?"
 
+## Spring AI Agent: A Typed Agent Graph
+
+The five patterns above are plain Java around `ChatClient`, which is the clearest way to learn them. [Spring AI Agent](https://github.com/spring-projects-experimental/spring-ai-agent) is a new Spring project that turns these ideas into building blocks. It is **incubating**: version 0.8.0 builds on Spring AI 2.1, its API may still change, and the Spring team plans to merge it into Spring AI 3.0 (see the [announcement](https://spring.io/blog/2026/12/03/spring-ai-agent-announcement/)). This module's sixth demo uses it.
+
+What it adds:
+
+- **`Agent<I, O>`** — one interface for any agent, typed by its input and output, which are usually records. `ChatClientAgent` exposes an existing `ChatClient` as an agent.
+- **Type-safe graphs** — `Graph<I, O>` and `Node<I, O>`, where the compiler checks that every edge connects compatible nodes. A `GraphAgent` orchestrates other agents (subagents) as its nodes, and a `ModelGraphAgent` is itself a graph of model and tool calls.
+- **Parallel nodes** — `AgentNodes.parallel(..)` runs branches at the same time until a `SelectionPolicy` decides: `all()`, `first()`, `atLeast(n, timeout)` and more.
+- **Durability and human in the loop** — the `CheckpointFeature` saves a run after every node. An interrupt node pauses the run until a person answers, and the run resumes where it stopped.
+- **A virtual-thread-friendly API** — `agent.run(..)` returns an `AgentRun` whose events are a [stream-source](https://spring.io/blog/2026/12/01/stream-source-announcement) `Source<T>`, read with a plain blocking loop.
+
+The five patterns map onto these building blocks:
+
+| Pattern | With Spring AI Agent |
+|---------|----------------------|
+| Chain | `Graph.sequence(first).then(second).then(third)` |
+| Parallelization | `AgentNodes.parallel(..)` with `SelectionPolicy.all()` |
+| Routing | A classifier node, then one conditional edge per route |
+| Orchestrator-Workers | A `GraphAgent` whose nodes are subagents, or agents handed to a model as tools with `AgentTools` |
+| Evaluator-Optimizer | A cycle: an edge from the evaluator back to the generator until the evaluation passes |
+
+### The Rebooking Graph
+
+The demo rebooks a passenger whose flight was cancelled. The graph has four nodes, each typed by the record it reads and the record it returns:
+
+```
+start → triage → rebook ─────────────────────────→ policyCheck ── clean ──→ end
+                 (race: flights | partners | rail)      └─ flagged → approve (pause) → end
+```
+
+- **triage** — a `ChatClientAgent` turns the passenger's message into a typed `Disruption`. It runs on the same `ChatClient` as the five patterns, so the logging advisor still shows its request and response.
+- **rebook** — three search agents race in parallel. Each is a `ModelGraphAgent` with its own instructions and only its own (fake) booking tools. `SelectionPolicy.first()` keeps the first option found and cancels the other searches, all within 30 seconds.
+- **policyCheck** — plain Java, no model. Our own flights are booked at once; a partner airline or a train needs a person's approval.
+- **approve** — an interrupt node pauses the run and asks a question. Your answer becomes the node's output.
+
+Implementation: [RebookingAgentConfig.java](src/main/java/com/example/springai/agents/showcase/RebookingAgentConfig.java)
+
+```java
+Node<Disruption, Offer> rebook = AgentNodes.parallel("rebook",
+        List.of(search("flights", ...), search("partners", ...), search("rail", ...)),
+        SelectionPolicy.<Option>first().withTimeout(Duration.ofSeconds(30)),
+        RebookingAgentConfig::firstOffer, Offer.class);
+
+Graph<String, Booking> graph = Graph.builder()
+        .inputType(String.class)
+        .outputType(Booking.class)
+        .build(g -> g.edge(g.start, triage)
+                .edge(triage, rebook)
+                .edge(rebook, policyCheck)
+                .edge(policyCheck, g.end, Review::isClean, review -> new Booking(review.offer(), true, "..."))
+                .conditionalEdge(policyCheck, approve, review -> !review.isClean())
+                .edge(approve, g.end));
+
+Agent<String, Booking> agent = GraphAgent.builder(graph)
+        .enable(new CheckpointFeature(checkpoints))
+        .build();
+```
+
+Try connecting `triage` straight to `policyCheck`: it doesn't compile, because a `Disruption` is not an `Offer`.
+
+[RebookingService.java](src/main/java/com/example/springai/agents/showcase/RebookingService.java) starts each run and follows it as it happens. `agent.run(..)` runs the graph on its own thread, and the service reads the run's events with a plain loop, forwarding each one to the live log:
+
+```java
+try (AgentRun<Booking> run = agent.run(message, RunIdentification.random(), false)) {
+    Source<AgentEvent> events = run.events();
+    while (events.receiveNext()) {
+        switch (events.next()) {
+            case RunCompletedEvent completed -> ...   // booked or declined
+            case RunInterruptedEvent paused -> ...    // waiting for a person
+            ...
+        }
+    }
+}
+```
+
+Each `receiveNext()` blocks, which costs very little on a virtual thread, so this module turns them on with `spring.threads.virtual.enabled`. When a run pauses, the service keeps its run id, and your decision resumes it with `agent.resumeRun(runId, decision)`. Thanks to the checkpoints, resuming doesn't call the triage agent or the searches again.
+
+**Try it in the UI:** Open the **Spring AI Agent Graph** card, click **Deadline Tonight**, then click **Rebook Passenger**. Watch the live log: the triage agent answers, the three searches start together, one of them calls its tool and wins, and the others are cancelled. Whichever search answers first wins, so the result changes from run to run. If our own flight wins, it's booked at once. If a partner airline or a train wins, the run pauses for you: approve or decline, and the log shows it resuming from the checkpoint without searching again.
+
+<img src="images/rebooking-ui.png" alt="Spring AI Agent rebooking demo paused for approval, with the live event log" width="700"/>
+
+*The rebooking demo — the train search won the race, so the run paused for approval. The live log shows the three searches starting at the same moment and each tool call.*
+
+The tests in [RebookingServiceTest.java](src/test/java/com/example/springai/agents/showcase/RebookingServiceTest.java) run the real graph offline with `ScriptedChatModel` from `spring-ai-agent-test`, and choose which search wins the race.
+
+> **🤖 Try with [GitHub Copilot](https://github.com/features/copilot) Chat:** Open [`RebookingAgentConfig.java`](src/main/java/com/example/springai/agents/showcase/RebookingAgentConfig.java) and ask:
+> - "What changes if I replace SelectionPolicy.first() with SelectionPolicy.all()?"
+> - "How would I rebuild the Evaluator-Optimizer pattern as a graph with a cycle?"
+> - "How would I keep paused runs across a restart with a FileCheckpointStore?"
+
 ## Best Practices
 
 - **Start simple** — begin with basic workflows before adding complexity. Use the simplest pattern that meets your requirements.
@@ -284,7 +378,7 @@ Implementation: [EvaluatorOptimizer.java](src/main/java/com/example/springai/age
 
 Congratulations — you've completed the Spring AI for Beginners course! You now have hands-on experience with chat, memory, prompt engineering, RAG, tools, MCP, and agentic workflows.
 
-To go further, explore the [Spring AI Documentation](https://docs.spring.io/spring-ai/reference/) and the [Spring AI Examples Repository](https://github.com/spring-projects/spring-ai-examples).
+To go further, explore the [Spring AI Documentation](https://docs.spring.io/spring-ai/reference/) and the [Spring AI Examples Repository](https://github.com/spring-projects/spring-ai-examples). To follow Spring AI Agent on its way into Spring AI 3.0, read its [design notes](https://github.com/spring-projects-experimental/spring-ai-agent/blob/main/DESIGN.md) and [integration tests](https://github.com/spring-projects-experimental/spring-ai-agent/tree/main/integration-tests).
 
 ---
 
