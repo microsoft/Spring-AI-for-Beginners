@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Spring AI Agent: Rebooking Graph</title>
+    <link rel="stylesheet" th:href="@{/css/agent-demo.css(v=3)}">
+</head>
+<body>
+    <div class="container">
+        <div class="demo-page">
+            <a th:href="@{/}" class="back-link">← Back to Dashboard</a>
+
+            <div class="demo-header">
+                <span class="icon">🧭</span>
+                <div class="demo-title">
+                    <h1>Spring AI Agent: Rebooking Graph</h1>
+                    <p>A typed graph of agents: triage, a parallel race, a policy check and a pause for your approval</p>
+                </div>
+            </div>
+
+            <div class="demo-section">
+                <h2>Try It Out</h2>
+                <div class="input-group">
+                    <label for="input">Message from a passenger whose flight was cancelled:</label>
+                    <textarea id="input" placeholder="My flight SA1234 from Toronto to Montreal was cancelled..."></textarea>
+                </div>
+
+                <div class="route-info">
+                    <p><b>The graph:</b></p>
+                    <ul>
+                        <li><b>triage</b> — a <code>ChatClientAgent</code> turns the message into a typed <code>Disruption</code></li>
+                        <li><b>rebook</b> — three search agents race in parallel (our flights, partner airlines, trains); the first answer wins</li>
+                        <li><b>policyCheck</b> — plain Java: our own flights are booked at once, anything else needs your approval</li>
+                        <li><b>approve</b> — the run pauses until you approve or decline, then resumes from its last checkpoint</li>
+                    </ul>
+                </div>
+
+                <div class="examples">
+                    <button class="example-btn" onclick="setExample('My flight SA1234 from Toronto to Montreal was cancelled. I must be in Montreal by 10pm.')">Deadline Tonight</button>
+                    <button class="example-btn" onclick="setExample('SA1234 from Toronto to Montreal got cancelled and I have a meeting there at 9:30pm. Please get me there in time!')">Evening Meeting</button>
+                </div>
+
+                <div class="button-group">
+                    <button id="submit-btn" class="btn" onclick="submitRebooking()">Rebook Passenger →</button>
+                </div>
+            </div>
+
+            <div id="loading" class="loading">
+                <div class="loading-spinner"></div>
+                <p>Running the agent graph...</p>
+            </div>
+
+            <div id="response"></div>
+
+            <div id="approval" class="approval-panel">
+                <h2>⏸ Your decision</h2>
+                <p id="approval-question"></p>
+                <div class="input-group">
+                    <label for="approval-note">Note for the booking (optional):</label>
+                    <input id="approval-note" type="text" placeholder="The passenger agreed">
+                </div>
+                <div class="button-group">
+                    <button class="btn btn-approve" onclick="decide(true)">Approve</button>
+                    <button class="btn btn-decline" onclick="decide(false)">Decline</button>
+                </div>
+            </div>
+
+            <div class="log-panel-wrapper">
+                <h2><span class="pulse"></span> Agent Events (live)</h2>
+                <div id="advisor-logs"></div>
+            </div>
+
+            <div class="demo-section" style="margin-top: 40px;">
+                <h2>How It Works</h2>
+                <ol>
+                    <li>The service starts the run with <code>agent.run(..)</code> and reads its events as a stream, sending each one to the log above</li>
+                    <li>The three searches run at the same time; <code>SelectionPolicy.first()</code> keeps the first answer and cancels the others</li>
+                    <li>A checkpoint is saved after every node, so resuming after your decision does not run the triage or the searches again</li>
+                    <li>Whichever search answers first wins, so the result changes from run to run: only our own flights are booked without asking you</li>
+                </ol>
+            </div>
+        </div>
+    </div>
+
+    <script th:src="@{/js/pattern-demo.js(v=3)}"></script>
+    <script th:src="@{/js/rebooking-demo.js(v=1)}"></script>
+</body>
+</html>

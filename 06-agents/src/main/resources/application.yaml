@@ -4,6 +4,11 @@ server:
 spring:
   application:
     name: agents
+  # Request threads are virtual threads: cheap to block, as when the rebooking
+  # demo waits for its agent run (Spring AI Agent uses them too on Java 21+)
+  threads:
+    virtual:
+      enabled: true
   mvc:
     async:
       request-timeout: -1

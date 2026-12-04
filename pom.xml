@@ -27,6 +27,8 @@
     <pdfbox.version>2.0.31</pdfbox.version>
     <!-- Spring AI version -->
     <spring.ai.version>2.1.0</spring.ai.version>
+    <!-- Spring AI Agent is incubating, so the Spring AI BOM doesn't manage it yet -->
+    <spring.ai.agent.version>0.8.0</spring.ai.agent.version>
     <!-- Must match the openai-java-core that spring-ai-openai resolves -->
     <openai.java.version>4.101.0</openai.java.version>
     <!-- Maven plugin versions -->
@@ -62,6 +64,23 @@
         <groupId>com.openai</groupId>
         <artifactId>openai-java-client-okhttp</artifactId>
         <version>${openai.java.version}</version>
+      </dependency>
+
+      <!-- Spring AI Agent (incubating), used by 06-agents -->
+      <dependency>
+        <groupId>org.springframework.experimental.ai</groupId>
+        <artifactId>spring-ai-agent</artifactId>
+        <version>${spring.ai.agent.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.springframework.experimental.ai</groupId>
+        <artifactId>spring-ai-agent-checkpoint</artifactId>
+        <version>${spring.ai.agent.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.springframework.experimental.ai</groupId>
+        <artifactId>spring-ai-agent-test</artifactId>
+        <version>${spring.ai.agent.version}</version>
       </dependency>
 
       <!-- Other dependencies -->

@@ -35,4 +35,9 @@ public class DemoWebController {
     public String evaluator() {
         return "patterns/evaluator";
     }
+
+    @GetMapping("/patterns/rebooking")
+    public String rebooking() {
+        return "patterns/rebooking";
+    }
 }

@@ -151,6 +151,20 @@ A reference of the key terms, Spring AI abstractions, and AI/ML concepts used th
 - **Advisor Log Stream** — The Module 06 UI stream that sends `MyLoggingAdvisor` request/response logs to the browser through `SseEmitter`.
 - **Latency vs. Accuracy Trade-off** — Simple workflows are faster but less thorough; multi-step agentic workflows are slower but typically produce higher-quality results.
 - **`MyLoggingAdvisor`** — The custom Spring AI advisor used in this module to log every LLM request/response (system prompt, user input, available tools, generated output) so you can see exactly what each step in a workflow sends to the model.
+- **Spring AI Agent** — An incubating Spring project (`org.springframework.experimental.ai`, version 0.8.0) that adds typed agents, agent graphs, parallel nodes, checkpoints and human-in-the-loop to Spring AI 2.1; it is planned to become part of Spring AI 3.0.
+- **`Agent<I, O>`** — Spring AI Agent's interface for any agent, typed by its input and output; `result(..)` runs it synchronously and `run(..)` asynchronously.
+- **`ChatClientAgent`** — Exposes an existing `ChatClient`, with its advisors, as an `Agent`; with an output type it returns structured output.
+- **`Graph<I, O>` / `Node<I, O>`** — A typed workflow and its steps; the compiler checks that each edge connects a node's output type to the next node's input type.
+- **`GraphAgent`** — An agent that runs a graph without a model of its own, typically to orchestrate other agents.
+- **`ModelGraphAgent`** — An agent whose graph mixes model calls and tool calls with other steps, with its own instructions and tools.
+- **Subagent** — An agent run as a node of another agent's graph (`AgentNodes.subAgent(..)`), with its own model, tools and instructions.
+- **`ToolCallLoop`** — Spring AI Agent's ready-made graph that calls the model, runs the tools it asks for, and repeats until the model answers.
+- **`SelectionPolicy`** — Decides when a parallel node (`AgentNodes.parallel(..)`) stops waiting for its branches: `all()`, `first()`, `atLeast(n, timeout)` and others; branches that are not selected are cancelled.
+- **`ExecutionContextPropagation`** — What a subagent's conversation starts from: `DELEGATED` (a copy, with its request and answer added back to the parent), `FORKED` (a copy kept private) or `ISOLATED` (empty).
+- **Feature** — A Spring AI Agent plug-in for a run, made of hooks, interceptors and listeners; `CheckpointFeature` and `SessionFeature` are features.
+- **`CheckpointFeature`** — Saves a run after every node so it can resume after a crash or a pause without repeating finished steps.
+- **Interrupt Node** — A node (`AgentNodes.interrupt(..)`) that pauses the run with a question for a person; the answer passed to `resumeRun(..)` or `resumeResult(..)` becomes its output.
+- **`AgentRun` / `Source<T>`** — The handle of an asynchronous run, and the stream-source type its events are read from with a blocking `receiveNext()` loop, cheap on virtual threads.
 
 ## Cross-Cutting Terms
 
