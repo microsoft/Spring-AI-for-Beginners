@@ -30,5 +30,11 @@
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-webflux</artifactId>
     </dependency>
+
+    <!-- Session API: conversation history as a log of events (SessionService) -->
+    <dependency>
+      <groupId>org.springframework.ai</groupId>
+      <artifactId>spring-ai-session</artifactId>
+    </dependency>
   </dependencies>
 </project>

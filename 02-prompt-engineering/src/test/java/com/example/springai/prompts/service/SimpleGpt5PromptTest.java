@@ -216,6 +216,24 @@ class SimpleGpt5PromptTest {
     }
 
     @Test
+    @DisplayName("Should keep only the last 5 turns of a long conversation")
+    void shouldKeepOnlyRecentTurns() {
+        // Given
+        String sessionId = "long-session";
+
+        // When - compaction after the 6th turn drops the 1st turn from the view
+        for (int i = 1; i <= 7; i++) {
+            promptService.continueConversation("Message " + i, sessionId);
+        }
+
+        // Then - the last call sends the system prompt, turns 2 to 6 and the new message
+        verify(mockChatModel, times(7)).call(promptCaptor.capture());
+        List<Message> lastCallMessages = promptCaptor.getValue().getInstructions();
+        assertThat(lastCallMessages).hasSize(12);
+        assertThat(lastCallMessages.get(1).getText()).isEqualTo("Message 2");
+    }
+
+    @Test
     @DisplayName("Should preserve streamed assistant response for later conversation turns")
     void shouldPreserveStreamingConversationContext() {
         // Given

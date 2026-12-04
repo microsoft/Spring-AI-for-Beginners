@@ -3,10 +3,13 @@ package com.example.springai.mcp.client;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClient;
-import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
-import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.model.ToolContext;
+import org.springframework.ai.session.CreateSessionRequest;
+import org.springframework.ai.session.SessionService;
+import org.springframework.ai.session.advisor.SessionAdvisors;
+import org.springframework.ai.session.compaction.TurnCountTrigger;
+import org.springframework.ai.session.compaction.WindowCompactionStrategy;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.ToolCallbackProvider;
 import org.springframework.ai.tool.definition.ToolDefinition;
@@ -39,12 +42,12 @@ import java.util.concurrent.ConcurrentHashMap;
  * {@link GameService} — Spring AI auto-wires it from the MCP server
  * connections declared in application.yaml.
  *
- * Conversation memory is wired through {@link MessageChatMemoryAdvisor}
+ * Conversation memory is wired through the session advisors ({@link SessionAdvisors})
  * (the same pattern used in
  * <a href="../../../../../../../../../../01-introduction/src/main/java/com/example/springai/service/ConversationService.java">Module 01's ConversationService</a>).
- * Each call passes a {@code conversationId} so the advisor can fetch the
- * prior messages for that conversation, prepend them to the prompt, and
- * persist the new exchange — letting the model remember the active gameId
+ * Each call passes a {@code conversationId} so the advisors can load that
+ * conversation's session into the prompt and append the new turn, tool
+ * calls included — letting the model remember the active gameId
  * across turns.
  *
  * Tool result inspection (see {@link #wrapWithGameIdCapture}) decorates
@@ -57,7 +60,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * 💡 Ask GitHub Copilot:
  * - "How does ChatClient know to invoke MCP tools when I pass a ToolCallbackProvider?"
  * - "What happens under the hood when the LLM emits a tool_calls response — who executes the MCP call?"
- * - "How does MessageChatMemoryAdvisor isolate one browser's conversation from another?"
+ * - "How do the session advisors isolate one browser's conversation from another?"
  * - "How would I restrict which discovered MCP tools the agent is allowed to use?"
  * - "What's the difference between defaultTools(...) and tools(...) per-prompt?"
  */
@@ -108,9 +111,12 @@ public class AgentService {
               whose turn is next or who won.
             """;
 
+    /** Turns kept in view after compaction. Each turn may hold several tool calls and results. */
+    private static final int KEPT_TURNS = 5;
+
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final ChatClient chatClient;
-    private final ChatMemory chatMemory;
+    private final SessionService sessionService;
     private final GameService gameService;
     /** Most recent gameId per conversation. Populated by the tool-result decorator
      *  ({@link #wrapWithGameIdCapture}) and by {@link #seedGameContext}. */
@@ -118,9 +124,9 @@ public class AgentService {
 
     public AgentService(ChatClient.Builder chatClientBuilder,
                         ToolCallbackProvider mcpToolCallbacks,
-                        ChatMemory chatMemory,
+                        SessionService sessionService,
                         GameService gameService) {
-        this.chatMemory = chatMemory;
+        this.sessionService = sessionService;
         this.gameService = gameService;
         ToolCallback[] capturingCallbacks = Arrays.stream(mcpToolCallbacks.getToolCallbacks())
                 .map(this::wrapWithGameIdCapture)
@@ -128,7 +134,10 @@ public class AgentService {
         this.chatClient = chatClientBuilder
                 .defaultSystem(SYSTEM_PROMPT)
                 .defaultTools((Object[]) capturingCallbacks)
-                .defaultAdvisors(MessageChatMemoryAdvisor.builder(chatMemory).build())
+                .defaultAdvisors(SessionAdvisors.builder(sessionService)
+                        .compaction(new TurnCountTrigger(KEPT_TURNS),
+                                WindowCompactionStrategy.builder().lastTurns(KEPT_TURNS).build())
+                        .build())
                 .build();
         log.info("AgentService initialised with MCP tool callbacks: {}", capturingCallbacks.length);
     }
@@ -139,7 +148,7 @@ public class AgentService {
      * AI executes the chosen tools transparently and feeds the results back to
      * the model until it produces a final answer.
      *
-     * The {@code conversationId} keys the chat memory so prior turns in the
+     * The {@code conversationId} keys the session so prior turns in the
      * same conversation (most importantly, the active gameId) are reused.
      */
     public String chat(String conversationId, String userMessage) {
@@ -152,7 +161,7 @@ public class AgentService {
      * clicked the board between turns (started, played, won, or reset a
      * game) without the agent's knowledge, so whenever a {@code boardGameId}
      * is supplied we call the {@code getBoardState} MCP tool through
-     * {@link GameService} and add the result to chat memory as a fresh
+     * {@link GameService} and add the result to the session as a fresh
      * "[Board snapshot]" {@link AssistantMessage}. The model is instructed
      * (see {@link #SYSTEM_PROMPT}) to trust the most recent snapshot as
      * ground truth, so stale memory of an earlier board cannot leak into
@@ -165,7 +174,7 @@ public class AgentService {
     public String chat(String conversationId, String userMessage, String boardGameId) {
         log.info("Agent [{}] received: {} (boardGameId={})", conversationId, userMessage, boardGameId);
         // Re-seed on every turn when there is an active visual-board game so the
-        // model always sees the latest server state at the top of memory. The
+        // model always sees the latest server state in its history. The
         // user may have clicked the board, won, or reset between turns without
         // the agent's knowledge; only a fresh getBoardState call is
         // authoritative.
@@ -176,7 +185,7 @@ public class AgentService {
         String reply = chatClient.prompt()
                 .user(userMessage)
                 .toolContext(Map.of(CONVERSATION_ID_KEY, conversationId))
-                .advisors(a -> a.param(ChatMemory.CONVERSATION_ID, conversationId))
+                .advisors(SessionAdvisors.session(conversationId))
                 .call()
                 .content();
         log.info("Agent [{}] replied: {}", conversationId, reply);
@@ -186,7 +195,7 @@ public class AgentService {
     /**
      * Bridge between the visual board and the agent without prompt injection.
      * Calls the same {@code getBoardState} MCP tool the LLM would call, then
-     * records the result in chat memory as a fresh "[Board snapshot]"
+     * records the result in the conversation's session as a fresh "[Board snapshot]"
      * assistant turn. The system prompt tells the model the latest snapshot
      * is ground truth, so this method runs on every chat call that carries a
      * {@code boardGameId} — ensuring the agent never answers from a stale
@@ -207,7 +216,10 @@ public class AgentService {
         try {
             String state = gameService.getBoardState(gameId);
             String snapshot = buildSnapshotMessage(gameId, state);
-            chatMemory.add(conversationId, new AssistantMessage(snapshot));
+            // The first snapshot can arrive before the session's first turn, and a
+            // session must exist before anything is appended to it.
+            sessionService.findOrCreate(CreateSessionRequest.builder().id(conversationId).build());
+            sessionService.appendMessage(conversationId, new AssistantMessage(snapshot));
             log.info("Agent [{}] seeded snapshot for visual-board game {}", conversationId, gameId);
         } catch (Exception e) {
             log.warn("Agent [{}] failed to seed game context for {}", conversationId, gameId, e);
@@ -301,12 +313,12 @@ public class AgentService {
     }
 
     /**
-     * Clears the chat memory for the given conversation. Use this when the
+     * Deletes the session of the given conversation. Use this when the
      * user wants to start a fresh agent conversation (without affecting the
      * board-driven direct-call path).
      */
     public void clearConversation(String conversationId) {
-        chatMemory.clear(conversationId);
+        sessionService.delete(conversationId);
         conversationGameIds.remove(conversationId);
         log.info("Cleared agent conversation [{}]", conversationId);
     }

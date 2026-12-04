@@ -96,7 +96,7 @@ chatClient.prompt()
 
 // ChatClient is auto-configured by Spring Boot with:
 // - ChatModel bean (OpenAiChatModel via starter)
-// - ChatMemory for session management
+// Conversation history lives in a session (see AgentService)
 ```
 
 The diagram below breaks down every annotation and shows how each piece helps the AI understand when to call the tool and what arguments to pass:
@@ -162,7 +162,7 @@ Here's the full request lifecycle as a sequence diagram — from the HTTP reques
 Key benefits of this approach:
 
 - **Spring Boot auto-wiring** — ChatModel and tools automatically injected
-- **MessageWindowChatMemory** — Automatic sliding-window session memory per conversation ID
+- **Session API** — A session per conversation ID keeps the history, tool calls included, and compaction keeps the recent turns in view
 - **Single instance** — Assistant created once and reused for better performance
 - **Type-safe execution** — Java methods called directly with type conversion
 - **Multi-turn orchestration** — Handles tool chaining automatically
@@ -352,9 +352,9 @@ The quality of your tool descriptions directly affects how well the agent uses t
 
 ### Session Management
 
-The service uses Spring AI's `MessageWindowChatMemory` for automatic session-based memory management. Each session ID gets its own conversation history within the `ChatMemory` instance, so multiple users can interact with the agent simultaneously without their conversations mixing together. The following diagram shows how multiple users are routed to isolated memory stores based on their session IDs:
+The service keeps each conversation in a Spring AI **session**. On every request, the session advisors (`SessionAdvisors`) load the session's history into the prompt and append the new turn afterward, including the tool calls and their results, so the model also remembers which tools it used and what they returned. Each session ID gets its own isolated history in the `SessionService`, so multiple users can interact with the agent simultaneously without their conversations mixing together, and compaction keeps the last 10 turns in view. The following diagram shows how multiple users are routed to isolated sessions based on their session IDs:
 
-<img src="images/session-management.png" alt="Session Management with ChatMemory" width="800"/>
+<img src="images/session-management.png" alt="Session management with the Spring AI Session API" width="800"/>
 
 *Each session ID maps to an isolated conversation history — users never see each other's messages.*
 

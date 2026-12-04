@@ -61,17 +61,17 @@ note right of client #fef3c7
   First chat turn for a new gameId in this
   conversation: the client calls the real
   **getBoardState** MCP tool and appends
-  the result to chat memory as an
-  AssistantMessage — no prompt injection,
+  the result to the conversation's session
+  as an AssistantMessage — no prompt injection,
   just another tool call surfaced through
   conversation history.
 end note
 
 client -> server : **getBoardState**(gameId)
 server --> client : board state JSON
-client -> client : ChatMemory.add(AssistantMessage)
+client -> client : sessionService.appendMessage(AssistantMessage)
 
-client -> foundry : user message + tool catalog\n+ chat memory (now seeded)
+client -> foundry : user message + tool catalog\n+ session history (now seeded)
 foundry --> client : "call **makeMove** then **aiMove**"
 client -> server : makeMove / aiMove\n(same MCP tools as path A)
 server --> client : final board

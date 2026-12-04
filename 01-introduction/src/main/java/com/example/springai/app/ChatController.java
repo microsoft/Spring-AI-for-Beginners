@@ -16,7 +16,7 @@ import java.util.Map;
  * For conversational chat with history, see {@link ConversationController}.
  *
  * 💡 Ask GitHub Copilot:
- * - "Why is this controller stateless — what would change if I added MessageChatMemoryAdvisor here?"
+ * - "Why is this controller stateless — what would change if I added the session advisors here?"
  * - "How would I stream responses back to the client using ChatClient's reactive `stream()` API?"
  * - "How could I add a system prompt to shape the assistant's persona for every request?"
  * - "What does ChatClient give me on top of OpenAiChatModel — fluent prompts, advisors, what else?"

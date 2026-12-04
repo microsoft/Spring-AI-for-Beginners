@@ -146,7 +146,7 @@ The MCP server is the game engine **and** the AI strategist. It connects to Micr
 The client discovers the server's tools once at startup and exposes them through two patterns side by side, sharing the **same** `ToolCallbackProvider` bean:
 
 1. **Direct MCP tool calls** (`GameService`) — Board actions call a specific `ToolCallback` via `ToolCallback.call()`. The client picks the tool. Powers the board UI.
-2. **Agent-style tool calls** (`AgentService`) — The same provider is handed to a `ChatClient`. The user types a natural-language request, the LLM reads the discovered tool descriptions, and the model decides which tools to invoke. A `MessageChatMemoryAdvisor` (same pattern as [Module 01](../01-introduction/README.md)) holds the active `gameId` so follow-ups don't have to repeat it.
+2. **Agent-style tool calls** (`AgentService`) — The same provider is handed to a `ChatClient`. The user types a natural-language request, the LLM reads the discovered tool descriptions, and the model decides which tools to invoke. The session advisors (`SessionAdvisors`, same pattern as [Module 01](../01-introduction/README.md)) keep the active `gameId` in the conversation history so follow-ups don't have to repeat it.
 
 The only difference between the two paths is **who's making the decision** — your code, or the model.
 
@@ -314,19 +314,22 @@ The `aiMove` call is just another MCP tool invocation — the client doesn't kno
 
 [AgentService.java](mcp-client/src/main/java/com/example/springai/mcp/client/AgentService.java)
 
-The agent path takes the **same** `ToolCallbackProvider` that `GameService` uses and hands it to a `ChatClient`. The LLM reads the tool descriptions discovered from the server and decides which to call. A `MessageChatMemoryAdvisor` (same pattern as [Module 01](../01-introduction/README.md)) keeps the conversation stateful so the agent remembers the active `gameId` across turns:
+The agent path takes the **same** `ToolCallbackProvider` that `GameService` uses and hands it to a `ChatClient`. The LLM reads the tool descriptions discovered from the server and decides which to call. The session advisors (`SessionAdvisors`, same pattern as [Module 01](../01-introduction/README.md)) keep the conversation stateful so the agent remembers the active `gameId` across turns:
 
 ```java
 this.chatClient = builder
         .defaultSystem(SYSTEM_PROMPT)
         .defaultTools((Object[]) mcpToolCallbacks.getToolCallbacks())    // tools
-        .defaultAdvisors(MessageChatMemoryAdvisor.builder(chatMemory).build())   // memory
+        .defaultAdvisors(SessionAdvisors.builder(sessionService)         // memory
+                .compaction(new TurnCountTrigger(5),
+                        WindowCompactionStrategy.builder().lastTurns(5).build())
+                .build())
         .build();
 ```
 
 When the LLM emits a `tool_calls` response, Spring AI looks up the callback, executes the underlying MCP call over Streamable HTTP, feeds the result back to the model, and loops until the model produces a final answer — no extra code on your side.
 
-**Cross-path sync.** `AgentService` exposes a three-arg `chat(conversationId, userMessage, boardGameId)` overload so a user who started a game by clicking the board can keep playing it through chat. Before every turn it appends a fresh `[Board snapshot]` `AssistantMessage` (built from a real `getBoardState` tool call) to chat memory, and the system prompt tells the model to treat the most recent snapshot as ground truth. To keep state flowing the other way — from chat back to the board — each discovered `ToolCallback` is wrapped with a small decorator that captures any `gameId` returned by `startNewGame`, using Spring AI's `ToolContext` to carry the conversation id. See [`AgentService.java`](mcp-client/src/main/java/com/example/springai/mcp/client/AgentService.java) for the full implementation.
+**Cross-path sync.** `AgentService` exposes a three-arg `chat(conversationId, userMessage, boardGameId)` overload so a user who started a game by clicking the board can keep playing it through chat. Before every turn it appends a fresh `[Board snapshot]` `AssistantMessage` (built from a real `getBoardState` tool call) to the conversation's session, and the system prompt tells the model to treat the most recent snapshot as ground truth. To keep state flowing the other way — from chat back to the board — each discovered `ToolCallback` is wrapped with a small decorator that captures any `gameId` returned by `startNewGame`, using Spring AI's `ToolContext` to carry the conversation id. See [`AgentService.java`](mcp-client/src/main/java/com/example/springai/mcp/client/AgentService.java) for the full implementation.
 
 > **🤖 Try with [GitHub Copilot](https://github.com/features/copilot) Chat:** Open any of the files above and ask:
 > - *"How does ToolCallbackProvider auto-discover tools from the MCP server?"*

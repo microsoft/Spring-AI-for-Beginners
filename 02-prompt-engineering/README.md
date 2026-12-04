@@ -358,29 +358,34 @@ The following diagram shows how this structured framework organizes a code revie
 
 *Framework for consistent code reviews with severity levels*
 
-**Multi-Turn Chat** - For conversations that need context. This module uses Spring AI's `MessageWindowChatMemory` directly: each request adds the user's message, sends the session's recent messages to the model (via `ChatClient` for non-streaming calls, or via the streaming helper for streaming calls), then stores the assistant's response. The streaming path follows the same rule by accumulating streamed tokens and saving the completed assistant message when the stream finishes, so streaming and non-streaming turns share the same conversation memory.
+**Multi-Turn Chat** - For conversations that need context. This module manages the conversation directly with Spring AI's `SessionService`: each request records the user's message in the session, sends the session's recent messages to the model (via `ChatClient` for non-streaming calls, or via the streaming helper for streaming calls), then records the assistant's response and compacts the session so only the last 5 turns stay in view. The service also puts its system prompt in front of the history on every call, because a session keeps the conversation, not its configuration. The streaming path follows the same rule by accumulating streamed tokens and saving the completed assistant message when the stream finishes, so streaming and non-streaming turns share the same session.
 
 ```java
-ChatMemory chatMemory = MessageWindowChatMemory.builder()
-    .maxMessages(10)
+SessionService sessionService = DefaultSessionService.builder()
+    .sessionRepository(InMemorySessionRepository.builder().build())
     .build();
 
 String sessionId = "user-session-1";
-chatMemory.add(sessionId, new UserMessage("What is Spring Boot?"));
+sessionService.findOrCreate(CreateSessionRequest.builder().id(sessionId).build());
+sessionService.appendMessage(sessionId, new UserMessage("What is Spring Boot?"));
 
 String response1 = chatClient.prompt()
-        .messages(chatMemory.get(sessionId))
+        .messages(sessionService.getActiveMessages(sessionId))
         .call()
         .content();
-chatMemory.add(sessionId, new AssistantMessage(response1));
+sessionService.appendMessage(sessionId, new AssistantMessage(response1));
 
-chatMemory.add(sessionId, new UserMessage("Show me an example"));
+sessionService.appendMessage(sessionId, new UserMessage("Show me an example"));
 
 String response2 = chatClient.prompt()
-        .messages(chatMemory.get(sessionId))
+        .messages(sessionService.getActiveMessages(sessionId))
         .call()
         .content();
-chatMemory.add(sessionId, new AssistantMessage(response2));
+sessionService.appendMessage(sessionId, new AssistantMessage(response2));
+
+// Once the session holds more than 5 turns, keep only the last 5 in view
+sessionService.compact(sessionId, new TurnCountTrigger(5),
+        WindowCompactionStrategy.builder().lastTurns(5).build());
 ```
 
 The diagram below visualizes how conversation context accumulates with each turn and how it relates to the model's token limit.
@@ -652,7 +657,7 @@ The self-reflecting patterns work by making quality criteria explicit. Instead o
 
 **Context Is Finite**
 
-Multi-turn conversations work by including message history with each request via `MessageWindowChatMemory`, which automatically trims old messages when the window is full. But there's still a limit — every model has a maximum token count. As conversations grow, the sliding window keeps the most recent context without hitting that ceiling. This module shows you how memory works; later you'll learn when to summarize, when to forget, and when to retrieve.
+Multi-turn conversations work by including the session's message history with each request, and compaction drops the oldest turns from view as the conversation grows. But there's still a limit — every model has a maximum token count. Keeping only the recent turns in view preserves the most recent context without hitting that ceiling. This module shows you how memory works; later you'll learn when to summarize, when to forget, and when to retrieve.
 
 ## Summary
 

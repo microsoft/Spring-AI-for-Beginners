@@ -1,59 +1,53 @@
 package com.example.springai.mcp.client;
 
-import org.springframework.ai.chat.memory.ChatMemory;
-import org.springframework.ai.chat.memory.ChatMemoryRepository;
-import org.springframework.ai.chat.memory.InMemoryChatMemoryRepository;
-import org.springframework.ai.chat.memory.MessageWindowChatMemory;
+import org.springframework.ai.session.DefaultSessionService;
+import org.springframework.ai.session.InMemorySessionRepository;
+import org.springframework.ai.session.SessionRepository;
+import org.springframework.ai.session.SessionService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
  * Spring AI configuration for the MCP client.
  *
- * Provides the chat-memory beans used by {@link AgentService} so the LLM
+ * Provides the session beans used by {@link AgentService} so the LLM
  * orchestrating MCP tool calls can remember context (notably the active
  * gameId) across turns within a conversation.
  *
  * This mirrors the same pattern shown in
  * <a href="../../../../../../../../../../01-introduction/src/main/java/com/example/springai/config/SpringAiConfig.java">Module 01's SpringAiConfig</a>:
- * an in-memory repository keyed by conversation ID, fronted by a sliding
- * window so the prompt never exceeds the model's token limit.
+ * an in-memory repository holding one session per conversation ID, read
+ * and appended by the session advisors that {@link AgentService} wires
+ * into its {@code ChatClient}.
  *
  * The OpenAI SDK starter (spring-ai-starter-model-openai) auto-configures
  * the {@code ChatClient.Builder} from Microsoft Foundry credentials in
  * application.yaml — no extra config needed here for that.
  *
  * 💡 Ask GitHub Copilot:
- * - "How would I swap InMemoryChatMemoryRepository for a JDBC or Redis-backed store?"
- * - "What's the right maxMessages value when each turn may include a tool-call round-trip?"
+ * - "How would I swap InMemorySessionRepository for the JDBC session repository?"
+ * - "How many turns should stay in view when each turn may include a tool-call round-trip?"
  * - "How would I add summarization so the agent can remember more than the window holds?"
  */
 @Configuration
 public class SpringAiConfig {
 
     /**
-     * In-memory store for conversation messages, keyed by conversation ID.
-     * Loses all data on application restart — swap for JDBC/Redis in production.
+     * In-memory store for session events. Each session is keyed by its conversation ID.
+     * Loses all data on application restart — swap for a JDBC repository in production.
      */
     @Bean
-    public ChatMemoryRepository chatMemoryRepository() {
-        return new InMemoryChatMemoryRepository();
+    public SessionRepository sessionRepository() {
+        return InMemorySessionRepository.builder().build();
     }
 
     /**
-     * Sliding-window chat memory keeping the most recent {@code maxMessages}
-     * per conversation. Older messages are dropped automatically so the
-     * prompt stays inside the model's token budget.
-     *
-     * Each agent turn typically produces several messages (user, assistant
-     * tool_calls, tool results, final assistant reply), so a window of 20
-     * holds roughly the last 4–5 conversational turns worth of context.
+     * The API the session advisors use to read a conversation's history and append to it.
      */
     @Bean
-    public ChatMemory chatMemory(ChatMemoryRepository chatMemoryRepository) {
-        return MessageWindowChatMemory.builder()
-                .chatMemoryRepository(chatMemoryRepository)
-                .maxMessages(20)
+    public SessionService sessionService(SessionRepository sessionRepository) {
+        return DefaultSessionService.builder()
+                .sessionRepository(sessionRepository)
                 .build();
     }
 }
