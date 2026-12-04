@@ -1,9 +1,6 @@
 package com.example.springai.service;
 
 import org.springframework.ai.chat.client.ChatClient;
-import org.springframework.ai.chat.memory.ChatMemory;
-import org.springframework.ai.chat.memory.InMemoryChatMemoryRepository;
-import org.springframework.ai.chat.memory.MessageWindowChatMemory;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
@@ -11,11 +8,15 @@ import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.openai.OpenAiChatModel;
 import org.springframework.ai.openai.OpenAiChatOptions;
+import org.springframework.ai.session.DefaultSessionService;
+import org.springframework.ai.session.InMemorySessionRepository;
+import org.springframework.ai.session.SessionService;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
@@ -25,6 +26,8 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -35,8 +38,8 @@ import static org.mockito.Mockito.when;
  * - Uses Mockito to mock the underlying OpenAiChatModel
  * - The service consumes a {@link ChatClient}; here we hand it a real ChatClient built
  *   around the mocked ChatModel, so every fluent call still routes through the mock
- * - Memory is wired through {@link MessageWindowChatMemory} backed by
- *   {@link InMemoryChatMemoryRepository} \u2014 the same wiring used at runtime, but
+ * - Memory is wired through a {@link SessionService} backed by
+ *   {@link InMemorySessionRepository} \u2014 the same wiring used at runtime, but
  *   isolated per test
  * - Keeps tests fast, deterministic, and independent
  */
@@ -65,17 +68,16 @@ class SimpleConversationTest {
         when(mockChatModel.getOptions())
             .thenReturn(OpenAiChatOptions.builder().build());
 
-        // Real ChatMemory backed by an in-memory repository
-        ChatMemory chatMemory = MessageWindowChatMemory.builder()
-                .chatMemoryRepository(new InMemoryChatMemoryRepository())
-                .maxMessages(10)
+        // Real SessionService backed by an in-memory repository
+        SessionService sessionService = DefaultSessionService.builder()
+                .sessionRepository(InMemorySessionRepository.builder().build())
                 .build();
 
         // Real ChatClient.Builder wrapping the mocked ChatModel so the fluent
         // chatClient.prompt(...).call() chain ultimately routes through the mock
         conversationService = new ConversationService(
                 ChatClient.builder(mockChatModel),
-                chatMemory);
+                sessionService);
     }
 
     @Test
@@ -140,7 +142,13 @@ class SimpleConversationTest {
         // Then
         List<Message> history = conversationService.getHistory(conversationId);
         assertThat(history).hasSize(4); // 2 user + 2 AI messages
-        // Conversation service builds context from all messages
+
+        // The second call sends the first exchange along with the new question
+        ArgumentCaptor<Prompt> prompts = ArgumentCaptor.forClass(Prompt.class);
+        verify(mockChatModel, times(2)).call(prompts.capture());
+        assertThat(prompts.getAllValues().get(1).getInstructions())
+            .extracting(Message::getText)
+            .containsExactly("Tell me about Java", "Response", "What about Spring Boot?");
     }
 
     @Test
@@ -180,6 +188,7 @@ class SimpleConversationTest {
 
         // Then
         assertThat(conversationService.conversationExists(conversationId)).isFalse();
+        assertThat(conversationService.getHistory(conversationId)).isEmpty();
     }
 
     @Test
@@ -211,9 +220,9 @@ class SimpleConversationTest {
             conversationService.chat(conversationId, "Message " + i);
         }
 
-        // Then - Should only keep recent messages (trimmed before each call)
+        // Then - Compaction keeps only the last 5 turns (10 messages) in view
         List<Message> history = conversationService.getHistory(conversationId);
-        assertThat(history).hasSizeLessThanOrEqualTo(12);
-        // Manual sliding window with MAX_MESSAGES = 10 keeps only recent messages
+        assertThat(history).hasSize(10);
+        assertThat(history.get(0).getText()).isEqualTo("Message 2");
     }
 }

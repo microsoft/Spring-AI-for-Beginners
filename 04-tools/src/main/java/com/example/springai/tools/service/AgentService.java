@@ -7,10 +7,13 @@ import com.example.springai.tools.tools.TemperatureTool;
 import com.example.springai.tools.tools.WeatherTool;
 
 import org.springframework.ai.chat.client.ChatClient;
-import org.springframework.ai.chat.memory.ChatMemory;
-import org.springframework.ai.chat.memory.MessageWindowChatMemory;
-import org.springframework.ai.chat.messages.Message;
-import org.springframework.ai.chat.messages.UserMessage;
+import org.springframework.ai.chat.client.advisor.api.Advisor;
+import org.springframework.ai.session.DefaultSessionService;
+import org.springframework.ai.session.InMemorySessionRepository;
+import org.springframework.ai.session.SessionService;
+import org.springframework.ai.session.advisor.SessionAdvisors;
+import org.springframework.ai.session.compaction.TurnCountTrigger;
+import org.springframework.ai.session.compaction.WindowCompactionStrategy;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -26,14 +29,14 @@ import java.util.concurrent.ConcurrentHashMap;
  * Agent service using Spring AI ChatClient with @Tool-annotated tool classes.
  * Demonstrates best practices:
  * - ChatClient with .tools() for passing @Tool-annotated instances
- * - ChatMemory (MessageWindowChatMemory) for conversation context management
+ * - A session per conversation (SessionService + SessionAdvisors) for context management
  * - Spring AI handles the tool execution loop automatically
- * - Sliding window memory management via MessageWindowChatMemory
+ * - Compaction keeps the last 10 turns, tool calls included, in view
  *
  * 💡 Ask GitHub Copilot:
  * - "How does ChatClient.prompt().tools() discover @Tool-annotated methods?"
  * - "What happens during the tool execution loop when the model calls a function?"
- * - "How does the sliding window memory prevent exceeding the model's token limit?"
+ * - "How does compaction keep a long session within the model's token limit?"
  * - "How can I customize which tools are available per request?"
  */
 @Service
@@ -41,11 +44,15 @@ public class AgentService {
 
     private static final Logger log = LoggerFactory.getLogger(AgentService.class);
 
+    /** Turns kept in view after compaction. A turn is a question, its tool calls and results, and the answer. */
+    private static final int KEPT_TURNS = 10;
+
     private final ChatClient chatClient;
     private final WeatherTool weatherTool;
     private final TemperatureTool temperatureTool;
     private final ToolExecutionInfo.Recorder toolExecutionRecorder;
-    private final ChatMemory chatMemory;
+    private final SessionService sessionService;
+    private final List<Advisor> sessionAdvisors;
     private final Set<String> activeSessions = ConcurrentHashMap.newKeySet();
 
     /**
@@ -57,8 +64,12 @@ public class AgentService {
         this.toolExecutionRecorder = new ToolExecutionInfo.Recorder();
         this.weatherTool = new WeatherTool(toolExecutionRecorder);
         this.temperatureTool = new TemperatureTool(toolExecutionRecorder);
-        this.chatMemory = MessageWindowChatMemory.builder()
-                .maxMessages(20)
+        this.sessionService = DefaultSessionService.builder()
+                .sessionRepository(InMemorySessionRepository.builder().build())
+                .build();
+        this.sessionAdvisors = SessionAdvisors.builder(sessionService)
+                .compaction(new TurnCountTrigger(KEPT_TURNS),
+                        WindowCompactionStrategy.builder().lastTurns(KEPT_TURNS).build())
                 .build();
         log.info("Agent service initialized with Spring AI ChatClient");
     }
@@ -91,21 +102,17 @@ public class AgentService {
             activeSessions.add(sessionId);
             toolExecutionRecorder.start();
 
-            // Add user message to memory
-            chatMemory.add(sessionId, new UserMessage(request.message()));
-
-            // Get conversation history from ChatMemory
-            List<Message> messages = chatMemory.get(sessionId);
-
-            // Call via ChatClient with tools — Spring AI handles tool execution loop
+            // Call via ChatClient with tools — Spring AI handles the tool execution loop.
+            // The session advisors load this session's history into the prompt and append
+            // the new turn to it, tool calls and their results included.
             String answer = chatClient.prompt()
-                    .messages(messages)
+                    .user(request.message())
                     .tools(weatherTool, temperatureTool)
+                    .advisors(sessionAdvisors)
+                    .advisors(SessionAdvisors.session(sessionId))
                     .call()
                     .content();
 
-            // Add AI response to memory
-            chatMemory.add(sessionId, new org.springframework.ai.chat.messages.AssistantMessage(answer));
             List<ToolExecutionInfo> toolExecutions = toolExecutionRecorder.stop();
 
             log.info("Agent completed task successfully with {} tool execution(s)", toolExecutions.size());
@@ -166,7 +173,7 @@ public class AgentService {
      * Removes conversation history for the given session ID.
      */
     public void clearSession(String sessionId) {
-        chatMemory.clear(sessionId);
+        sessionService.delete(sessionId);
         activeSessions.remove(sessionId);
         log.info("Cleared session: {}", sessionId);
     }

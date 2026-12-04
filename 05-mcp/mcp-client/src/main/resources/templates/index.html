@@ -81,8 +81,8 @@
                 <p class="agent-intro">
                     The board above uses <strong>direct</strong> MCP tool calls — the client picks which tool to invoke.
                     This panel uses the <strong>LLM-orchestrated</strong> pattern: the same MCP tools are wired into a
-                    <code>ChatClient</code>, and the model decides when and how to call them. A
-                    <code>MessageChatMemoryAdvisor</code> remembers prior turns (notably the active <code>gameId</code>)
+                    <code>ChatClient</code>, and the model decides when and how to call them. The
+                    <code>SessionAdvisors</code> remember prior turns (notably the active <code>gameId</code>)
                     so follow-up questions like <em>"Which positions are still open?"</em> just work — and both
                     paths share the same game, so the board above updates whenever the agent moves a piece. Try
                     <em>"Start a new game and place my X in the center, then let the AI move"</em>.

@@ -4,9 +4,20 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.ai.chat.client.ChatClient;
-import org.springframework.ai.chat.memory.ChatMemory;
+import org.springframework.ai.chat.messages.AssistantMessage;
+import org.springframework.ai.chat.messages.Message;
+import org.springframework.ai.chat.model.ChatModel;
+import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.chat.model.Generation;
+import org.springframework.ai.chat.prompt.Prompt;
+import org.springframework.ai.session.DefaultSessionService;
+import org.springframework.ai.session.InMemorySessionRepository;
+import org.springframework.ai.session.SessionService;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.ToolCallbackProvider;
+
+import java.util.ArrayList;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -14,7 +25,7 @@ import static org.mockito.Mockito.when;
 
 /**
  * Pins the {@link AgentService#buildSnapshotMessage(String, String)} format
- * that the agent feeds into chat memory.
+ * that the agent feeds into the conversation's session.
  *
  * The original snapshot was just the raw MCP JSON, e.g.
  * {@code "board":["","","","","O","","X","",""]}, and the LLM had to count
@@ -37,7 +48,40 @@ class AgentServiceSnapshotTest {
         ToolCallbackProvider provider = mock(ToolCallbackProvider.class);
         when(provider.getToolCallbacks()).thenReturn(new ToolCallback[0]);
 
-        return new AgentService(builder, provider, mock(ChatMemory.class), mock(GameService.class));
+        return new AgentService(builder, provider, mock(SessionService.class), mock(GameService.class));
+    }
+
+    @Test
+    @DisplayName("Board snapshot is stored in the session and sent just before the user's question")
+    void sendsBoardSnapshotBeforeTheQuestion() {
+        List<Prompt> prompts = new ArrayList<>();
+        ChatModel chatModel = new ChatModel() {
+            @Override
+            public ChatResponse call(Prompt prompt) {
+                prompts.add(prompt);
+                return new ChatResponse(List.of(new Generation(new AssistantMessage("X is at position 6."))));
+            }
+        };
+        ToolCallbackProvider provider = mock(ToolCallbackProvider.class);
+        when(provider.getToolCallbacks()).thenReturn(new ToolCallback[0]);
+        GameService gameService = mock(GameService.class);
+        when(gameService.getBoardState("game-42")).thenReturn("{\"gameId\":\"game-42\","
+                + "\"board\":[\"\",\"\",\"\",\"\",\"O\",\"\",\"X\",\"\",\"\"],"
+                + "\"status\":\"IN_PROGRESS\",\"winner\":null,\"currentPlayer\":\"X\"}");
+        SessionService sessionService = DefaultSessionService.builder()
+                .sessionRepository(InMemorySessionRepository.builder().build())
+                .build();
+        AgentService agent = new AgentService(ChatClient.builder(chatModel), provider, sessionService, gameService);
+
+        agent.chat("conversation-1", "Where is my X?", "game-42");
+
+        assertThat(prompts).singleElement().satisfies(prompt -> {
+            List<Message> messages = prompt.getInstructions();
+            assertThat(messages.get(messages.size() - 2).getText())
+                    .startsWith("[Board snapshot]")
+                    .contains("6: X");
+            assertThat(messages.get(messages.size() - 1).getText()).isEqualTo("Where is my X?");
+        });
     }
 
     @Test

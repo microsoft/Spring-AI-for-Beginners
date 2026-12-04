@@ -6,8 +6,11 @@ import com.example.springai.tools.model.dto.AgentResponse;
 import com.example.springai.tools.service.AgentService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.messages.AssistantMessage;
+import org.springframework.ai.chat.messages.Message;
+import org.springframework.ai.chat.messages.MessageType;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.Prompt;
@@ -20,6 +23,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -362,6 +367,37 @@ class SimpleToolsTest {
             assertThat(execution.arguments()).containsExactly("fahrenheit=100.0");
             assertThat(execution.status()).isEqualTo("completed");
         });
+    }
+
+    @Test
+    @DisplayName("Should send the earlier turn, tool call included, with the next message")
+    void shouldRememberEarlierTurnsInSession() {
+        // given
+        OpenAiChatModel mockChatModel = mock(OpenAiChatModel.class);
+        when(mockChatModel.getOptions())
+                .thenReturn(OpenAiChatOptions.builder().build());
+        AssistantMessage toolCallMessage = AssistantMessage.builder()
+                .content("")
+                .toolCalls(List.of(new AssistantMessage.ToolCall(
+                        "call-1", "function", "fahrenheitToCelsius", "{\"fahrenheit\":100.0}")))
+                .build();
+        when(mockChatModel.call(any(Prompt.class)))
+                .thenReturn(chatResponse(toolCallMessage))
+                .thenReturn(chatResponse(new AssistantMessage("100°F is 37.8°C.")))
+                .thenReturn(chatResponse(new AssistantMessage("I converted 100°F to Celsius.")));
+        AgentService agentService = new AgentService(ChatClient.builder(mockChatModel));
+
+        // when
+        agentService.executeTask(new AgentRequest("Convert 100°F to Celsius", "memory-session", true));
+        agentService.executeTask(new AgentRequest("What did you just convert?", "memory-session", true));
+
+        // then - the third model call carries the whole first turn before the new question
+        ArgumentCaptor<Prompt> prompts = ArgumentCaptor.forClass(Prompt.class);
+        verify(mockChatModel, times(3)).call(prompts.capture());
+        assertThat(prompts.getAllValues().get(2).getInstructions())
+                .extracting(Message::getMessageType)
+                .containsExactly(MessageType.USER, MessageType.ASSISTANT, MessageType.TOOL,
+                        MessageType.ASSISTANT, MessageType.USER);
     }
 
     private ChatResponse chatResponse(AssistantMessage assistantMessage) {

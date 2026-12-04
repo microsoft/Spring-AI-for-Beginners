@@ -9,12 +9,16 @@ import com.openai.models.responses.ResponseCreateParams;
 import com.openai.models.responses.ResponseError;
 import com.openai.models.responses.ResponseStreamEvent;
 import org.springframework.ai.chat.client.ChatClient;
-import org.springframework.ai.chat.memory.ChatMemory;
-import org.springframework.ai.chat.memory.MessageWindowChatMemory;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.SystemMessage;
 import org.springframework.ai.chat.messages.UserMessage;
+import org.springframework.ai.session.CreateSessionRequest;
+import org.springframework.ai.session.DefaultSessionService;
+import org.springframework.ai.session.InMemorySessionRepository;
+import org.springframework.ai.session.SessionService;
+import org.springframework.ai.session.compaction.TurnCountTrigger;
+import org.springframework.ai.session.compaction.WindowCompactionStrategy;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -24,6 +28,7 @@ import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.FluxSink;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -66,8 +71,8 @@ public class Gpt5PromptService {
     @Value("${AZURE_OPENAI_DEPLOYMENT}")
     private String deploymentName;
 
-    private final ChatMemory chatMemory = MessageWindowChatMemory.builder()
-            .maxMessages(10)
+    private final SessionService sessionService = DefaultSessionService.builder()
+            .sessionRepository(InMemorySessionRepository.builder().build())
             .build();
     private final Set<String> activeSessionIds = ConcurrentHashMap.newKeySet();
 
@@ -475,6 +480,11 @@ public class Gpt5PromptService {
             </tool_preambles>
             """);
 
+    // Once a conversation holds more than 5 turns, compaction keeps the last 5 (10 messages) in view.
+    private static final TurnCountTrigger COMPACTION_TRIGGER = new TurnCountTrigger(5);
+    private static final WindowCompactionStrategy KEEP_RECENT_TURNS =
+            WindowCompactionStrategy.builder().lastTurns(5).build();
+
     /**
      * Example 6: Multi-Turn Conversation with Context Preservation
      * Maintains conversation context following GPT-5 patterns.
@@ -482,22 +492,19 @@ public class Gpt5PromptService {
     public String continueConversation(String userMessage, String sessionId) {
         activeSessionIds.add(sessionId);
 
-        // Add system message on first interaction
-        if (chatMemory.get(sessionId).isEmpty()) {
-            chatMemory.add(sessionId, CONVERSATION_SYSTEM_MESSAGE);
-        }
+        // Create the session on first use, then record the user's message
+        sessionService.findOrCreate(CreateSessionRequest.builder().id(sessionId).build());
+        sessionService.appendMessage(sessionId, new UserMessage(userMessage));
 
-        // Add user message
-        chatMemory.add(sessionId, new UserMessage(userMessage));
-
-        // Generate response using conversation history from ChatMemory
+        // Generate response using the conversation history from the session
         String responseText = chatClient.prompt()
-                .messages(chatMemory.get(sessionId))
+                .messages(conversationPrompt(sessionId))
                 .call()
                 .content();
 
-        // Store assistant's response in memory
-        chatMemory.add(sessionId, new AssistantMessage(responseText));
+        // Store the assistant's response, then keep only the recent turns in view
+        sessionService.appendMessage(sessionId, new AssistantMessage(responseText));
+        sessionService.compact(sessionId, COMPACTION_TRIGGER, KEEP_RECENT_TURNS);
 
         return responseText;
     }
@@ -508,13 +515,10 @@ public class Gpt5PromptService {
     public Flux<String> continueConversationStreaming(String userMessage, String sessionId) {
         activeSessionIds.add(sessionId);
 
-        if (chatMemory.get(sessionId).isEmpty()) {
-            chatMemory.add(sessionId, CONVERSATION_SYSTEM_MESSAGE);
-        }
+        sessionService.findOrCreate(CreateSessionRequest.builder().id(sessionId).build());
+        sessionService.appendMessage(sessionId, new UserMessage(userMessage));
 
-        chatMemory.add(sessionId, new UserMessage(userMessage));
-
-        List<Message> messages = chatMemory.get(sessionId);
+        List<Message> messages = conversationPrompt(sessionId);
 
         log.info("[STREAM] Starting streaming chat, session: {}", sessionId);
 
@@ -537,13 +541,26 @@ public class Gpt5PromptService {
                 .doOnComplete(() -> {
                     String responseText = assistantResponse.toString();
                     if (!responseText.isBlank()) {
-                        chatMemory.add(sessionId, new AssistantMessage(responseText));
+                        sessionService.appendMessage(sessionId, new AssistantMessage(responseText));
+                        sessionService.compact(sessionId, COMPACTION_TRIGGER, KEEP_RECENT_TURNS);
                     }
                     log.info("[STREAM] Chat streaming completed for session: {}", sessionId);
                 })
                 .doOnError(error -> {
                     log.warn("[STREAM] Chat streaming failed for session: {}", sessionId, error);
                 });
+    }
+
+    /**
+     * The messages for the next model call: the system prompt, then the session's
+     * active view. The system prompt is sent with every call rather than stored,
+     * because a session keeps the conversation, not its configuration.
+     */
+    private List<Message> conversationPrompt(String sessionId) {
+        List<Message> messages = new ArrayList<>();
+        messages.add(CONVERSATION_SYSTEM_MESSAGE);
+        messages.addAll(sessionService.getActiveMessages(sessionId));
+        return messages;
     }
 
     // ==================== EXAMPLE 7: CONSTRAINED OUTPUT ====================
@@ -655,7 +672,7 @@ public class Gpt5PromptService {
      * Clear session memory for a specific session.
      */
     public void clearSession(String sessionId) {
-        chatMemory.clear(sessionId);
+        sessionService.delete(sessionId);
         activeSessionIds.remove(sessionId);
     }
 
@@ -663,7 +680,7 @@ public class Gpt5PromptService {
      * Clear all session memories.
      */
     public void clearAllSessions() {
-        activeSessionIds.forEach(chatMemory::clear);
+        activeSessionIds.forEach(sessionService::delete);
         activeSessionIds.clear();
     }
 }

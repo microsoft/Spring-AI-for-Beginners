@@ -21,10 +21,15 @@ A reference of the key terms, Spring AI abstractions, and AI/ML concepts used th
 - **`spring-ai-starter-model-openai`** — The Spring AI starter that auto-configures the OpenAI SDK–based `ChatModel`.
 - **ChatClient.Builder Bean** — The builder Spring Boot exposes for creating `ChatClient` instances that share the auto-configured model, advisors, and default options.
 - **Stateless Chat** — A chat pattern where each request is independent and the model has no memory of prior turns.
-- **Stateful Conversation** — A chat pattern where prior turns are stored in `ChatMemory` and replayed so the model can reason about earlier context.
-- **ChatMemoryRepository** — The storage layer behind `ChatMemory`; implementations decide where conversation messages are persisted.
-- **InMemoryChatMemoryRepository** — A simple `ChatMemoryRepository` implementation that keeps messages in process memory; useful for demos, but lost on restart.
-- **Sliding Window Memory** — A memory strategy that keeps only the newest messages so conversation context stays useful without overflowing the model's token limit.
+- **Stateful Conversation** — A chat pattern where prior turns are stored in a session and replayed so the model can reason about earlier context.
+- **Session** — Spring AI's record of one conversation: an append-only log in which every message is an event. Spring AI 2.1 introduced it to replace the deprecated `ChatMemory` API.
+- **`SessionService`** — The API for creating sessions, appending messages, reading the active view, and compacting; `DefaultSessionService` implements it on top of a `SessionRepository`.
+- **InMemorySessionRepository** — A `SessionRepository` that keeps sessions in process memory; useful for demos, but lost on restart.
+- **`SessionAdvisors`** — The `ChatClient` advisors that load a session's history into each prompt and append the new turn; `SessionAdvisors.session(id)` names the session a call belongs to.
+- **Turn** — One user message plus everything up to the next one: the model's reply and any tool calls and their results.
+- **Active View** — The part of a session's log that is sent to the model.
+- **Compaction** — Taking the oldest turns out of a session's active view, without deleting them from the log, once a trigger such as `TurnCountTrigger` fires; it always cuts between turns.
+- **Sliding Window Memory** — A memory strategy that keeps only the newest messages so conversation context stays useful without overflowing the model's token limit; in a session, compaction with a `WindowCompactionStrategy` does this.
 - **Token** — The basic unit of text the model processes; words, subwords, and punctuation are split into tokens, and models impose limits on how many tokens fit in a request.
 - **Context Window** — The maximum number of tokens the model can consider in a single call (input plus output).
 - **Token Usage / Metadata** — Information returned in `ChatResponse` about how many input and output tokens the call consumed; useful for cost and limit monitoring.
@@ -48,7 +53,7 @@ A reference of the key terms, Spring AI abstractions, and AI/ML concepts used th
 - **Streaming Response** — A response mode where generated text is delivered incrementally instead of waiting for the full answer; useful for slower reasoning prompts.
 - **Server-Sent Events (SSE)** — An HTTP streaming format used by this module's endpoints (`text/event-stream`) to send model tokens or logs to the browser as they arrive.
 - **Fetch Streams API** — The browser API (`response.body.getReader()`) used by the prompt-engineering UI to read streamed response chunks from the server.
-- **Conversational Memory** — Using `MessageWindowChatMemory` so multi-turn prompt patterns remember earlier user and assistant messages.
+- **Conversational Memory** — Using a `SessionService` so multi-turn prompt patterns remember earlier user and assistant messages.
 
 ## Module 03: RAG (Retrieval-Augmented Generation)
 
@@ -92,7 +97,7 @@ A reference of the key terms, Spring AI abstractions, and AI/ML concepts used th
 - **Default Tools (`defaultTools(...)`)** — Tools attached when building a `ChatClient`, making them available on every call made through that client.
 - **Tool Execution Metadata** — Application-recorded information about which tools actually ran, useful for showing "Tools run" details in a UI or audit log.
 - **Stateless Agent** — An agent that handles each request independently, with no memory of prior interactions.
-- **Stateful Agent** — An agent that uses `ChatMemory` to remember earlier interactions across turns.
+- **Stateful Agent** — An agent that keeps a session to remember earlier interactions across turns.
 - **Graceful Failure** — A tool error-handling style where exceptions are caught and returned as informative messages so the agent can recover and respond helpfully.
 
 ## Module 05: MCP (Model Context Protocol)
@@ -114,7 +119,7 @@ A reference of the key terms, Spring AI abstractions, and AI/ML concepts used th
 - **`spring-ai-starter-mcp-client-webflux`** — Starter that lets a Spring application act as an MCP client, connecting to remote MCP servers over HTTP.
 - **Direct Tool Calls vs. LLM-Orchestrated Calls** — You can either invoke MCP tools directly from code or let the LLM choose and call them via `ChatClient`; this module shows both styles.
 - **ToolContext** — A Spring AI metadata map passed along with a tool invocation; this module uses it to carry the conversation ID into MCP tool-callback decorators.
-- **Board Snapshot** — A fresh assistant-memory message containing live server game state, used to keep the visual Tic-Tac-Toe board and the agent chat synchronized.
+- **Board Snapshot** — A fresh assistant message, appended to the conversation's session, containing live server game state, used to keep the visual Tic-Tac-Toe board and the agent chat synchronized.
 - **MCP Resource** — A read-only piece of data exposed by an MCP server and fetched by URI, separate from callable tools.
 - **MCP Prompt** — A named prompt template exposed by an MCP server for clients to request and reuse.
 - **MCP Sampling** — An MCP client-side primitive where the server asks the client's LLM to generate a completion during a tool workflow.
