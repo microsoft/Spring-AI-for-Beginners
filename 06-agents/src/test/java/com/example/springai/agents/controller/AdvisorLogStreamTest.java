@@ -21,7 +21,7 @@ class AdvisorLogStreamTest {
                 .andReturn();
         try {
             assertThat(result.getResponse().getContentAsString())
-                    .contains("event:ready", "data:connected");
+                    .containsPattern("event:ready\\ndata: ?connected");
             sink.emit("REQUEST", "verification request");
             assertThat(result.getResponse().getContentAsString())
                     .containsSubsequence("event:ready", "event:advisor-log", "REQUEST", "verification request");

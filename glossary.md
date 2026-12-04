@@ -162,7 +162,7 @@ These terms appear in multiple modules and are worth knowing throughout the cour
 - **Maven** — The Java build tool used to compile and package every example (`mvn clean package -DskipTests` from the repo root builds all six modules).
 - **Parent POM** — The root `pom.xml`. It declares the dependencies every module shares (web, actuator, the OpenAI starter, `ChatClient`, and test support), pins plugin versions, and runs the Spring Boot `repackage` execution, so each module's POM only lists what is unique to it.
 - **Spring AI BOM** — The Maven bill of materials (`spring-ai-bom`) that pins Spring AI dependency versions consistently across all modules.
-- **Spring Milestones Repository** — A Maven repository (`repo.spring.io/milestone`) that hosts pre-release Spring AI versions (milestones and release candidates). This course now uses the Spring AI `2.0.1` GA release from Maven Central, so this repository is no longer required.
+- **Spring Milestones Repository** — A Maven repository (`repo.spring.io/milestone`) that hosts pre-release Spring AI versions (milestones and release candidates). This course now uses the Spring AI `2.1.0` GA release from Maven Central, so this repository is no longer required.
 - **`application.yaml`** — The Spring Boot configuration file used by modules 1–6 to wire up Microsoft Foundry credentials, model names, and other settings.
 - **`microsoft-deployment-name`** — The `spring.ai.openai` property that tells the OpenAI SDK to route requests to a named Azure deployment (instead of the OpenAI public model name).
 - **TPM (Tokens per Minute)** — An Azure model-deployment quota/capacity unit that limits how many tokens your deployment can process per minute.

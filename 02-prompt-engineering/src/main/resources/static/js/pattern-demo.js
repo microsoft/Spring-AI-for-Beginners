@@ -203,10 +203,10 @@ function callPatternStreaming(endpoint, requestBody) {
             const dataLines = [];
             for (const line of event.split('\n')) {
                 if (line.startsWith('data:')) {
-                    // Spring writes "data:<value>" with no leading space, so
-                    // do NOT strip a leading space — many tokens legitimately
-                    // begin with a space (e.g. " the", " and").
-                    dataLines.push(line.substring(5));
+                    // Spring writes "data: <value>". Per the SSE spec, drop only
+                    // that one space: many tokens begin with a space of their
+                    // own (" the" arrives as "data:  the").
+                    dataLines.push(line.substring(line.startsWith('data: ') ? 6 : 5));
                 }
             }
             if (dataLines.length === 0) continue;
