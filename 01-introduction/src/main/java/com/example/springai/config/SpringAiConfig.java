@@ -18,7 +18,8 @@ import org.springframework.context.annotation.Configuration;
  *   spring.ai.openai.api-key   → AZURE_OPENAI_API_KEY
  *   spring.ai.openai.microsoft-deployment-name → AZURE_OPENAI_FAST_DEPLOYMENT
  *
- * Azure mode is detected automatically when the base URL contains openai.azure.com.
+ * Azure mode is detected automatically when the base URL ends in
+ * cognitiveservices.azure.com (what azd up gives you) or openai.azure.com.
  *
  * This config adds the session beans used by {@code ConversationService} to keep
  * per-conversation history through the {@code SessionAdvisors}.

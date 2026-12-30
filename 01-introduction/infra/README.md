@@ -185,7 +185,7 @@ param openAiLocation string = 'eastus2'  // or other gpt-5.6-luna region
 
 The `azd` location prompt controls the resource group location; `openAiLocation` controls where the Foundry resource and model deployments are created.
 
-Check gpt-5.6-luna availability: https://learn.microsoft.com/azure/ai-services/openai/concepts/models#model-summary-table-and-region-availability
+Check gpt-5.6-luna availability: https://learn.microsoft.com/azure/foundry/foundry-models/concepts/models-sold-directly-by-azure-region-availability
 
 ## Updating Infrastructure
 
@@ -231,7 +231,7 @@ For production:
 
 ### Cost Estimation
 - Microsoft Foundry: Pay-per-token (input + output)
-- gpt-5.6-luna: ~$3-5 per 1M tokens (check current pricing)
+- gpt-5.6-luna: ~$0.20 per 1M input tokens and ~$1.20 per 1M output tokens (check current pricing)
 - text-embedding-3-small: ~$0.02 per 1M tokens
 
 Pricing calculator: https://azure.microsoft.com/pricing/calculator/
@@ -352,7 +352,7 @@ Deleting a deployment does not delete the Foundry resource or your `.env`.
 
 **Solution:**
 - Verify `AZURE_OPENAI_API_KEY` is set correctly
-- Key format should be 32-character hexadecimal string
+- Check that you copied the whole key: keys for new Foundry resources are 84 characters long
 - Get new key from Azure Portal if needed
 
 ### Deployment Fails
@@ -392,7 +392,7 @@ Deleting a deployment does not delete the Foundry resource or your `.env`.
    Write-Host $env:AZURE_OPENAI_API_KEY
    ```
 
-2. Check endpoint format is correct (should be `https://xxx.openai.azure.com`)
+2. Check endpoint format is correct (`https://xxx.cognitiveservices.azure.com/` from `azd up`, or `https://xxx.openai.azure.com/`)
 3. Verify API key is the primary or secondary key from Azure Portal
 
 **Issue**: 401 Unauthorized from Microsoft Foundry
@@ -409,7 +409,7 @@ Deleting a deployment does not delete the Foundry resource or your `.env`.
 **Solution**:
 1. Check OpenAI token usage and throttling in Azure Portal metrics
 2. Increase TPM capacity if you're hitting limits
-3. Use lower reasoning effort or `gpt-5.6-luna` when full reasoning is not needed
+3. Use lower reasoning effort when full reasoning is not needed
 
 ## Clean Up
 

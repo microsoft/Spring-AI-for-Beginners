@@ -12,7 +12,8 @@ import org.springframework.context.annotation.Configuration;
  *
  * The starter (spring-ai-starter-model-openai) auto-configures {@code OpenAiChatModel}
  * and {@code ChatClient.Builder} from properties in application.yaml. Azure mode is
- * detected automatically when the base URL contains openai.azure.com.
+ * detected automatically when the base URL ends in cognitiveservices.azure.com (what
+ * azd up gives you) or openai.azure.com.
  *
  * Note: reasoning effort is set as a real API parameter on the Responses API.
  * See Gpt5PromptService#streamResponse, which passes a {@link com.openai.models.ReasoningEffort}.

@@ -89,7 +89,7 @@ Both applications inherit `spring-ai-starter-model-openai` and `spring-ai-client
 </dependency>
 ```
 
-**Client dependencies** ([mcp-client/pom.xml](mcp-client/pom.xml)) mirror that, swapping in `spring-ai-starter-mcp-client-webflux` and adding Thymeleaf for the web UI. The inherited OpenAI starter and `spring-ai-client-chat` are only needed for the agent path; the direct-call path doesn't use them.
+**Client dependencies** ([mcp-client/pom.xml](mcp-client/pom.xml)) mirror that, swapping in `spring-ai-starter-mcp-client-webflux` and adding Thymeleaf for the web UI, plus `spring-ai-session` and `spring-ai-session-advisor` for the agent chat's history. The inherited OpenAI starter and `spring-ai-client-chat` are only needed for the agent path; the direct-call path doesn't use them.
 
 **Server configuration** ([application.yaml](mcp-server/src/main/resources/application.yaml)) wires Microsoft Foundry credentials and declares the MCP server:
 
@@ -379,7 +379,7 @@ Modules 04 and 05 both give AI applications access to tools, but in fundamentall
 | Aspect | Module 04 (`@Tool`) | Module 05 (`@McpTool`) |
 |--------|---------------------|------------------------|
 | **Location** | In-process, same JVM | Separate server, different process |
-| **Discovery** | Spring Boot component scan | MCP protocol auto-discovery |
+| **Discovery** | Passed to `ChatClient` with `.tools()` | MCP protocol auto-discovery |
 | **Transport** | Direct method call | Streamable HTTP / stdio |
 | **Sharing** | App-specific | Any MCP-compatible client |
 | **Deployment** | Single deployment unit | Independent services |

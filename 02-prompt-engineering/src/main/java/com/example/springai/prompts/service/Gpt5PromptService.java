@@ -40,7 +40,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * Service demonstrating gpt-5.6-luna prompting best practices with Spring AI.
  * 
  * Based on OpenAI's GPT-5 Prompting Guide:
- * https://github.com/openai/openai-cookbook/blob/main/examples/gpt-5/gpt-5_prompting_guide.ipynb
+ * https://developers.openai.com/cookbook/examples/gpt-5/gpt-5_prompting_guide
  * 
  * Key Concepts:
  * - Low vs high eagerness (reasoning depth control)
@@ -155,9 +155,9 @@ public class Gpt5PromptService {
 
     /**
      * Collects a Responses API stream into one string.
-     * Spring AI's own client is pinned to a 60s timeout here (its timeout properties are
-     * ignored), so the demos whose prompts run longer than that use this instead of
-     * {@code chatClient}. The short demos still use chatClient's fluent API.
+     * Spring AI's own client gives up after 60s by default, so the demos whose prompts can
+     * run longer than that use this client, which allows 180s, instead of {@code chatClient}.
+     * The short demos still use chatClient's fluent API.
      */
     private String blockingResponse(String prompt, ReasoningEffort effort) {
         return streamResponse(prompt, effort)
@@ -223,7 +223,7 @@ public class Gpt5PromptService {
             Problem: %s
             """.formatted(problem);
 
-        // Not chatClient here: this prompt runs past the 60s the Spring AI client is pinned to.
+        // Not chatClient here: this prompt can run past the 60s default timeout of Spring AI's client.
         return blockingResponse(prompt, ReasoningEffort.MEDIUM);
     }
 
@@ -642,7 +642,7 @@ public class Gpt5PromptService {
             Problem: %s
             """.formatted(problem);
 
-        // Measured at ~56s, close enough to the client's 60s ceiling to fail intermittently.
+        // Measured at ~56s, close enough to the 60s default timeout of Spring AI's client to fail intermittently.
         return blockingResponse(prompt, ReasoningEffort.LOW);
     }
 

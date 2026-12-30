@@ -12,9 +12,10 @@ import org.springframework.context.annotation.Configuration;
  * Configuration class for Spring AI RAG components.
  * 
  * The OpenAI SDK starter (spring-ai-starter-model-openai) auto-configures
- * both OpenAiChatModel and OpenAiSdkEmbeddingModel using properties
+ * both OpenAiChatModel and OpenAiEmbeddingModel using properties
  * from application.yaml. Azure mode is detected automatically when the
- * base URL contains openai.azure.com.
+ * base URL ends in cognitiveservices.azure.com (what azd up gives you)
+ * or openai.azure.com.
  * 
  * This config provides the ChatClient and VectorStore beans that build
  * on the auto-configured models.

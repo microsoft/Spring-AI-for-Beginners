@@ -110,7 +110,7 @@ spring:
         model: ${AZURE_OPENAI_FAST_DEPLOYMENT}
 ```
 
-Credentials come from environment variables set by `azd up`. Microsoft Foundry mode is detected automatically when the base URL contains `openai.azure.com`.
+Credentials come from environment variables set by `azd up`. Microsoft Foundry mode is detected automatically when the base URL ends in `cognitiveservices.azure.com` (what `azd up` gives you) or `openai.azure.com`.
 
 **Conversation Memory** - Spring AI's session advisors (`SessionAdvisors`) add memory to a `ChatClient` transparently. Before every call they load the conversation's history from a `SessionService` (here backed by an `InMemorySessionRepository`) into the prompt, and afterward they append the new exchange to the session — you never touch the message list yourself ([ConversationService.java](src/main/java/com/example/springai/service/ConversationService.java)):
 

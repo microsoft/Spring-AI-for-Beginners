@@ -80,8 +80,8 @@ You define functions with clear descriptions and parameter specifications. The m
 ```java
 public class WeatherTool {
     
-    @Tool("Get the current weather for a location")
-    public String getCurrentWeather(@ToolParam("Location name") String location) {
+    @Tool(description = "Get the current weather for a location")
+    public String getCurrentWeather(@ToolParam(description = "Location name") String location) {
         // Your weather lookup logic
         return "Weather in " + location + ": 22°C, cloudy";
     }
@@ -161,9 +161,9 @@ Here's the full request lifecycle as a sequence diagram — from the HTTP reques
 
 Key benefits of this approach:
 
-- **Spring Boot auto-wiring** — ChatModel and tools automatically injected
+- **Spring Boot auto-wiring** — The `ChatClient.Builder` is injected, already connected to your `ChatModel`
 - **Session API** — A session per conversation ID keeps the history, tool calls included, and compaction keeps the recent turns in view
-- **Single instance** — Assistant created once and reused for better performance
+- **Single instance** — One `ChatClient` is built at startup and reused for every request
 - **Type-safe execution** — Java methods called directly with type conversion
 - **Multi-turn orchestration** — Handles tool chaining automatically
 - **Zero boilerplate** — No manual message list trimming or memory HashMap
@@ -178,7 +178,7 @@ Alternative approaches (manual `ChatModel.call()` with tool handling) require mo
 
 *Tool chaining in action — the agent calls getCurrentWeather first, then pipes the Celsius result into celsiusToFahrenheit, and delivers a combined answer.*
 
-**Graceful Failures** — Ask for weather in a city that's not in the mock data. The tool returns an error message, and the AI explains it can't help rather than crashing. Tools fail safely. The diagram below contrasts the two approaches — with proper error handling, the agent catches the exception and responds helpfully, while without it the entire application crashes:
+**Graceful Failures** — Ask it to convert -5 Kelvin to Celsius. The tool throws an exception because that is below absolute zero, and the AI explains the problem rather than crashing. Tools fail safely. The diagram below contrasts the two approaches, using a weather service that doesn't know a city as its example (this module's mock makes up weather for any city) — with proper error handling, the agent catches the exception and responds helpfully, while without it the entire application crashes:
 
 <img src="images/error-handling-flow.png" alt="Error Handling Flow" width="800"/>
 
@@ -188,7 +188,7 @@ This happens in a single conversation turn. The agent orchestrates multiple tool
 
 ## How This Uses Spring AI
 
-This module inherits `spring-ai-starter-model-openai` and `spring-ai-client-chat` from the root [pom.xml](../pom.xml) (see [Module 01](../01-introduction/README.md#how-this-uses-spring-ai)). It adds no Spring AI dependencies of its own — tool calling is built into `ChatClient` via the `.tools()` method, so this module's [pom.xml](pom.xml) only declares Thymeleaf for the web UI.
+This module inherits `spring-ai-starter-model-openai` and `spring-ai-client-chat` from the root [pom.xml](../pom.xml) (see [Module 01](../01-introduction/README.md#how-this-uses-spring-ai)). Tool calling needs no extra dependency, because it is built into `ChatClient` via the `.tools()` method. This module's [pom.xml](pom.xml) only adds Thymeleaf for the web UI, plus `spring-ai-session` and `spring-ai-session-advisor` for the conversation history.
 
 The `application.yaml` is the same chat-model configuration as Module 01 ([application.yaml](src/main/resources/application.yaml)):
 

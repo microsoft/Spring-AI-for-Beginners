@@ -11,7 +11,8 @@ import org.springframework.context.annotation.Configuration;
  * 
  * The OpenAI SDK starter (spring-ai-starter-model-openai) auto-configures
  * OpenAiChatModel using properties from application.yaml.
- * Azure mode is detected automatically when the base URL contains openai.azure.com.
+ * Azure mode is detected automatically when the base URL ends in
+ * cognitiveservices.azure.com (what azd up gives you) or openai.azure.com.
  * 
  * Tools are registered using Spring AI's @Tool and @ToolParam annotations
  * on WeatherTool and TemperatureTool classes, and passed to the ChatClient

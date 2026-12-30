@@ -29,7 +29,7 @@ import java.util.stream.Collectors;
  * 
  * Key Concepts:
  * - Document splitting strategies (token-based chunking)
- * - Chunk size and overlap configuration
+ * - Configurable chunk size
  * - Multi-format document parsing (PDF, text)
  * - Metadata preservation for source tracking
  * 

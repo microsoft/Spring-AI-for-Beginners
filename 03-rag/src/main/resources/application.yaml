@@ -23,8 +23,9 @@ app:
   rag:
     chunking:
       # Tokens per chunk. Small chunks keep one topic per embedding: measured against
-      # sample-document.txt, a specific question scores 0.29 at 300 tokens but 0.41 at 150,
-      # because a larger chunk averages the relevant sentence away.
+      # sample-document.txt, a specific question scores 0.29 against one 800-token chunk
+      # (Spring AI's default size) but 0.41 at 150, because a larger chunk averages the
+      # relevant sentence away.
       chunk-size: 150
     search:
       max-results: 5

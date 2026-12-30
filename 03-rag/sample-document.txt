@@ -8,7 +8,7 @@ Key Features
 
 2. Prompt Engineering - The framework includes Prompt and PromptTemplate classes for structured prompt construction. SystemMessage, UserMessage, and AssistantMessage types map to conversational roles.
 
-3. Embeddings - Spring AI can generate vector embeddings from text using EmbeddingModel implementations like OpenAiSdkEmbeddingModel. These embeddings are essential for semantic search and RAG applications.
+3. Embeddings - Spring AI can generate vector embeddings from text using EmbeddingModel implementations like OpenAiEmbeddingModel. These embeddings are essential for semantic search and RAG applications.
 
 4. Vector Stores - The framework integrates with multiple vector databases including Qdrant, Pinecone, Weaviate, Chroma, and provides SimpleVectorStore for in-memory development.
 
@@ -37,11 +37,11 @@ Getting Started
 
 To use Spring AI in your Maven project, add the following dependencies:
 
-spring-ai-openai-sdk provides the OpenAI SDK integration for chat and embedding models
+spring-ai-openai provides the OpenAI SDK integration for chat and embedding models
 spring-ai-vector-store provides SimpleVectorStore and the VectorStore abstraction
 spring-ai-commons provides document processing utilities like TokenTextSplitter
 
-Create a chat model by configuring OpenAiSdkChatModel with OpenAiSdkChatOptions specifying your baseUrl, API key, and model name. For RAG, add an OpenAiSdkEmbeddingModel and SimpleVectorStore, then use VectorStore.similaritySearch to find relevant chunks.
+Create a chat model by configuring OpenAiChatModel with OpenAiChatOptions specifying your baseUrl, API key, and model name. For RAG, add an OpenAiEmbeddingModel and SimpleVectorStore, then use VectorStore.similaritySearch to find relevant chunks.
 
 Best Practices
 

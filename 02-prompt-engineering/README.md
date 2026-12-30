@@ -158,7 +158,7 @@ Create reusable prompts with variable placeholders. Instead of writing a new pro
 
 <img src="images/prompt-templates.png" alt="Prompt Templates" width="800"/>
 
-*This diagram shows how a single Spring AI `PromptTemplate` with `{destination}` and `{activity}` placeholders produces different prompts by swapping in variable values — Set 1 fills in "Paris" and "sightseeing", Set 2 fills in "Tokyo" and "hiking", both from the same reusable template.*
+*This diagram shows how a single Spring AI `PromptTemplate` with `{destination}` and `{activity}` placeholders produces different prompts by swapping in variable values — Set 1 fills in "Paris" and "sightseeing", Set 2 fills in "Tokyo" and "cherry blossom viewing", both from the same reusable template.*
 
 ```java
 PromptTemplate template = new PromptTemplate(
@@ -440,9 +440,11 @@ The following diagram shows how constraints guide the model to produce output th
 
 This module builds on the shared dependencies described in [Module 01](../01-introduction/README.md#how-this-uses-spring-ai) — `spring-ai-starter-model-openai` and `spring-ai-client-chat`, both inherited from the root [pom.xml](../pom.xml) — which auto-configure `OpenAiChatModel` and a `ChatClient.Builder` for Microsoft Foundry. The short demos inject `ChatClient` and use its fluent API.
 
-Two things are different here. First, alongside Thymeleaf this module's own [pom.xml](pom.xml) adds `openai-java-client-okhttp` (plus `spring-boot-starter-webflux` for `Flux` streaming) so it can talk to the **Responses API**, which is where `reasoning.effort` actually takes effect and where streaming starts emitting text in seconds rather than after the model has finished thinking. Second, Spring AI's own client is pinned to a 60s timeout that its timeout properties don't override, so the two demos whose prompts run longer than that (`autonomous` and `reason`) collect the Responses stream instead of calling `chatClient`.
+Two things are different here. First, alongside Thymeleaf this module's own [pom.xml](pom.xml) adds `openai-java-client-okhttp` (plus `spring-boot-starter-webflux` for `Flux` streaming) so it can talk to the **Responses API**, which is where `reasoning.effort` actually takes effect and where streaming starts emitting text in seconds rather than after the model has finished thinking. Second, Spring AI's own client gives up on a call after 60 seconds by default, so the two demos whose prompts can run longer than that (`autonomous` and `reason`) collect the Responses stream through a client that waits up to 180 seconds, instead of calling `chatClient`. You could also raise the default with `spring.ai.openai.timeout`.
 
-The `application.yaml` points at the same `gpt-5.6-luna` deployment as Module 01, and lowers the retry count so a slow prompt fails once rather than four times ([application.yaml](src/main/resources/application.yaml)):
+The module also adds `spring-ai-session`, which keeps the history of the multi-turn chat.
+
+The `application.yaml` points at the same `gpt-5.6-luna` deployment as Module 01, and lowers the retry count so a slow prompt is tried twice rather than four times ([application.yaml](src/main/resources/application.yaml)):
 
 ```yaml
 spring:

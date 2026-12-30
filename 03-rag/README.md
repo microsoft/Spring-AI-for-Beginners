@@ -123,11 +123,11 @@ TokenTextSplitter splitter = TokenTextSplitter.builder().build();
 List<Document> segments = splitter.split(document);
 ```
 
-The diagram below shows how this works visually. Notice how each chunk shares some tokens with its neighbors — the 30-token overlap ensures no important context falls between the cracks:
+The diagram below shows the general idea, with chunks that share 30 tokens with their neighbors so no important context falls between the cracks. This module keeps Spring AI's default of no overlap:
 
 <img src="images/document-chunking.png" alt="Document Chunking" width="800"/>
 
-*This diagram illustrates the general technique of splitting a document into overlapping chunks to preserve context at the boundaries. Spring AI's `TokenTextSplitter`, used in this module, splits purely on token count and does not add overlap.*
+*This diagram illustrates the general technique of splitting a document into overlapping chunks to preserve context at the boundaries. Spring AI's `TokenTextSplitter`, used in this module, splits on token count and adds no overlap unless you set `withChunkOverlap(..)`.*
 
 > **🤖 Try with [GitHub Copilot](https://github.com/features/copilot) Chat:** Open [`DocumentService.java`](src/main/java/com/example/springai/rag/service/DocumentService.java) and ask:
 > - "How does Spring AI split documents into chunks and why is overlap important?"
@@ -475,8 +475,8 @@ The application exposes both endpoints so you can compare them:
 
 ### Chunking Strategy
 
-Documents are split into 150-token chunks (`app.rag.chunking.chunk-size`). Spring AI's
-`TokenTextSplitter` splits on token count without overlap, so the size is the only lever here.
+Documents are split into 150-token chunks (`app.rag.chunking.chunk-size`). This module leaves
+`TokenTextSplitter`'s overlap at its default of 0, so the size is the only setting you tune here.
 
 Size matters more than it looks. With Spring AI's 800-token default, `sample-document.txt`
 embedded as a **single chunk**, so its one vector averaged every topic in the file: asking about
