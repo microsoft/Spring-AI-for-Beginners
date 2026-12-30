@@ -157,7 +157,7 @@ Here's the full request lifecycle as a sequence diagram — from the HTTP reques
 
 <img src="images/spring-boot-sequence.png" alt="Spring Boot Tool Calling Sequence" width="800"/>
 
-*The complete Spring Boot request lifecycle — HTTP Client → Controller → AgentService → ChatClient → Microsoft Foundry → WeatherTool and back. The LLM decides to call the tool, gets the result, and returns a natural language answer.*
+*The complete Spring Boot request lifecycle — HTTP Client → Controller → AgentService → ChatClient. The LLM on Microsoft Foundry decides which tool to call, ChatClient calls WeatherTool and sends back the result, and the LLM returns a natural language answer.*
 
 Key benefits of this approach:
 
