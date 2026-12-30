@@ -165,7 +165,8 @@ class SimpleGpt5PromptTest {
             .contains("Generate Java code")
             .contains("simple")
             .contains("error handling")
-            .contains(requirement);
+            .contains(requirement)
+            .containsSubsequence("<self_reflection>", "Draft:", "Review:", "rubric", "Improved version:");
     }
 
     @Test
@@ -424,13 +425,13 @@ class SimpleGpt5PromptTest {
         verify(mockChatModel, times(1)).call(promptCaptor.capture());
         assertThat(getPromptText(promptCaptor.getValue())).contains("context_gathering");
         
-        // 2. Self-reflection (simplified in our implementation)
+        // 2. Self-reflection
         reset(mockChatModel);
         when(mockChatModel.call(any(Prompt.class))).thenReturn(mockChatResponse("response"));
         when(mockChatModel.getOptions()).thenReturn(OpenAiChatOptions.builder().build());
         promptService.generateCodeWithReflection("test");
         verify(mockChatModel, times(1)).call(promptCaptor.capture());
-        assertThat(getPromptText(promptCaptor.getValue())).contains("production-quality");
+        assertThat(getPromptText(promptCaptor.getValue())).contains("self_reflection");
         
         // 3. Structured output
         reset(mockChatModel);

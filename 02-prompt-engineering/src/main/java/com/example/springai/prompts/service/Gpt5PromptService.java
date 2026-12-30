@@ -332,11 +332,22 @@ public class Gpt5PromptService {
 
     /**
      * Example 4: Self-Reflecting Code Generation
-     * Generates high-quality code using internal quality rubrics.
+     * The model drafts the code, reviews its own draft against a quality rubric, then shows
+     * an improved version, all in one response. Module 06's evaluator-optimizer turns this
+     * into a loop, with a separate call that judges each version.
      */
     public String generateCodeWithReflection(String requirement) {
         String prompt = """
             Generate Java code with production-quality standards: %s
+            
+            <self_reflection>
+            Work in three steps, each under its own heading:
+            1. Draft: write a first version of the code.
+            2. Review: check the draft against this rubric and list the weaknesses you find:
+               correctness, error handling, performance, security.
+            3. Improved version: fix those weaknesses and show the complete final code.
+            </self_reflection>
+            
             Keep it simple and include basic error handling.
             """.formatted(requirement);
 
@@ -349,6 +360,15 @@ public class Gpt5PromptService {
     public Flux<String> generateCodeWithReflectionStreaming(String requirement) {
         String prompt = """
             Generate Java code with production-quality standards: %s
+            
+            <self_reflection>
+            Work in three steps, each under its own heading:
+            1. Draft: write a first version of the code.
+            2. Review: check the draft against this rubric and list the weaknesses you find:
+               correctness, error handling, performance, security.
+            3. Improved version: fix those weaknesses and show the complete final code.
+            </self_reflection>
+            
             Keep it simple and include basic error handling.
             """.formatted(requirement);
         return streamResponse(prompt);

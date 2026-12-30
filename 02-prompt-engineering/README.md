@@ -282,18 +282,27 @@ The diagram below illustrates this Plan → Execute → Summarize workflow.
 
 *Plan → Execute → Summarize workflow for multi-step tasks*
 
-**Self-Reflecting Code** - For generating production-quality code. The model generates code following production standards with proper error handling. Use this when building new features or services.
+**Self-Reflecting Code** - For generating production-quality code. The model writes a draft, reviews it against a quality rubric, and then shows an improved version, all in one response. Use this when building new features or services.
 
 ```java
 String prompt = """
     Generate Java code with production-quality standards: Create an email validation service
+    
+    <self_reflection>
+    Work in three steps, each under its own heading:
+    1. Draft: write a first version of the code.
+    2. Review: check the draft against this rubric and list the weaknesses you find:
+       correctness, error handling, performance, security.
+    3. Improved version: fix those weaknesses and show the complete final code.
+    </self_reflection>
+    
     Keep it simple and include basic error handling.
     """;
 
 String response = chatClient.prompt(prompt).call().content();
 ```
 
-The diagram below shows this iterative improvement loop — generate, evaluate, identify weaknesses, and refine until the code meets production standards.
+The diagram below shows the improvement loop behind this pattern: generate, evaluate, identify weaknesses, and improve. This prompt goes around the loop once. [Module 06](../06-agents/README.md#5-evaluator-optimizer) builds the version that repeats until a second model call approves the result or a maximum number of rounds is reached.
 
 <img src="images/self-reflection-cycle.png" alt="Self-Reflection Cycle" width="800"/>
 
@@ -601,15 +610,15 @@ Multi-step workflows benefit from upfront planning and progress narration. The m
 
 ### Self-Reflecting Code
 
-Try "Create an email validation service". Instead of just generating code and stopping, the model generates, evaluates against quality criteria, identifies weaknesses, and improves. You'll see it iterate until the code meets production standards.
+Try "Create a service that validates email addresses". Instead of just generating code and stopping, the model writes a draft, reviews it against a quality rubric, lists the weaknesses it found, and fixes them in an improved version. All three steps appear in the response, so you can see what the review changed.
 
 <img src="images/self-reflecting-code-demo.png" alt="Self-Reflecting Code demo" width="800"/>
 
-*Streaming output showing the model generating, evaluating, and refining a validation service*
+*The review step of a streamed answer — it lists the weaknesses in the draft above it, and the improved version below fixes them*
 
 ### Structured Analysis
 
-Code reviews need consistent evaluation frameworks. The model analyzes code using fixed categories (correctness, practices, performance, security) with severity levels.
+Code reviews need consistent evaluation frameworks. The model analyzes code using fixed categories (correctness, best practices, performance, security, maintainability) with severity levels.
 
 <img src="images/structured-analysis-demo.png" alt="Structured Analysis demo" width="800"/>
 
