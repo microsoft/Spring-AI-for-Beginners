@@ -106,7 +106,11 @@ spring:
       server:
         name: tictactoe-server
         protocol: STREAMABLE
+        streamable-http:
+          keep-alive-interval: 5m
 ```
+
+Spring AI drops an MCP session after 30 idle minutes, so clients that disappear don't use up memory. `keep-alive-interval` makes the server ping connected clients every five minutes, which keeps their sessions open: you can leave a game and pick it up again later.
 
 **Client configuration** ([application.yaml](mcp-client/src/main/resources/application.yaml)) reuses the same OpenAI block and points at the server URL:
 

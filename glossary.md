@@ -151,7 +151,7 @@ A reference of the key terms, Spring AI abstractions, and AI/ML concepts used th
 - **Advisor Log Stream** — The Module 06 UI stream that sends `MyLoggingAdvisor` request/response logs to the browser through `SseEmitter`.
 - **Latency vs. Accuracy Trade-off** — Simple workflows are faster but less thorough; multi-step agentic workflows are slower but typically produce higher-quality results.
 - **`MyLoggingAdvisor`** — The custom Spring AI advisor used in this module to log every LLM request/response (system prompt, user input, available tools, generated output) so you can see exactly what each step in a workflow sends to the model.
-- **Spring AI Agent** — An incubating Spring project (`org.springframework.experimental.ai`, version 0.8.0) that adds typed agents, agent graphs, parallel nodes, checkpoints and human-in-the-loop to Spring AI 2.1; it is planned to become part of Spring AI 3.0.
+- **Spring AI Agent** — An incubating Spring project (`org.springframework.experimental.ai`, version 0.8.1) that adds typed agents, agent graphs, parallel nodes, checkpoints and human-in-the-loop to Spring AI 2.1; it is planned to become part of Spring AI 3.0.
 - **`Agent<I, O>`** — Spring AI Agent's interface for any agent, typed by its input and output; `result(..)` runs it synchronously and `run(..)` asynchronously.
 - **`ChatClientAgent`** — Exposes an existing `ChatClient`, with its advisors, as an `Agent`; with an output type it returns structured output.
 - **`Graph<I, O>` / `Node<I, O>`** — A typed workflow and its steps; the compiler checks that each edge connects a node's output type to the next node's input type.
@@ -181,7 +181,7 @@ These terms appear in multiple modules and are worth knowing throughout the cour
 - **Maven** — The Java build tool used to compile and package every example (`mvn clean package -DskipTests` from the repo root builds all six modules).
 - **Parent POM** — The root `pom.xml`. It declares the dependencies every module shares (web, actuator, the OpenAI starter, `ChatClient`, and test support), pins plugin versions, and runs the Spring Boot `repackage` execution, so each module's POM only lists what is unique to it.
 - **Spring AI BOM** — The Maven bill of materials (`spring-ai-bom`) that pins Spring AI dependency versions consistently across all modules.
-- **Spring Milestones Repository** — A Maven repository (`repo.spring.io/milestone`) that hosts pre-release Spring AI versions (milestones and release candidates). This course now uses the Spring AI `2.1.0` GA release from Maven Central, so this repository is no longer required.
+- **Spring Milestones Repository** — A Maven repository (`repo.spring.io/milestone`) that hosts pre-release Spring AI versions (milestones and release candidates). This course now uses the Spring AI `2.1.1` GA release from Maven Central, so this repository is no longer required.
 - **`application.yaml`** — The Spring Boot configuration file used by modules 1–6 to wire up Microsoft Foundry credentials, model names, and other settings.
 - **`microsoft-deployment-name`** — The `spring.ai.openai` property that tells the OpenAI SDK to route requests to a named Azure deployment (instead of the OpenAI public model name).
 - **TPM (Tokens per Minute)** — An Azure model-deployment quota/capacity unit that limits how many tokens your deployment can process per minute.

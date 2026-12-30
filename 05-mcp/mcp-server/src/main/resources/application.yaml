@@ -14,6 +14,10 @@ spring:
         version: 1.0.0
         protocol: STREAMABLE
         request-timeout: 30s
+        streamable-http:
+          # Idle sessions are dropped after 30 minutes. Pinging connected clients keeps
+          # their sessions alive, so a game still works after a long break.
+          keep-alive-interval: 5m
 
 server:
   port: 8085

@@ -279,7 +279,7 @@ Implementation: [EvaluatorOptimizer.java](src/main/java/com/example/springai/age
 
 ## Spring AI Agent: A Typed Agent Graph
 
-The five patterns above are plain Java around `ChatClient`, which is the clearest way to learn them. [Spring AI Agent](https://github.com/spring-projects-experimental/spring-ai-agent) is a new Spring project that turns these ideas into building blocks. It is **incubating**: version 0.8.0 builds on Spring AI 2.1, its API may still change, and the Spring team plans to merge it into Spring AI 3.0 (see the [announcement](https://spring.io/blog/2026/12/03/spring-ai-agent-announcement/)). This module's sixth demo uses it.
+The five patterns above are plain Java around `ChatClient`, which is the clearest way to learn them. [Spring AI Agent](https://github.com/spring-projects-experimental/spring-ai-agent) is a new Spring project that turns these ideas into building blocks. It is **incubating**: version 0.8.1 builds on Spring AI 2.1, its API may still change, and the Spring team plans to merge it into Spring AI 3.0 (see the [announcement](https://spring.io/blog/2026/12/03/spring-ai-agent-announcement/)). This module's sixth demo uses it.
 
 What it adds:
 
